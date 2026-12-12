@@ -1,4 +1,9 @@
-# Dependencias diretas do Dragonic 4456.
-# No Windows, execute install_windows.ps1 para instalar wheels binarios sem compilar C++.
-colorama>=0.4.6,<1.0
-llama-cpp-python>=0.3.21,<0.4.0
+colorama==0.4.6
+diskcache==5.6.3
+Jinja2==3.1.6
+llama_cpp_python==0.3.38
+MarkupSafe==3.0.4
+numpy==2.5.5
+prompt_toolkit==3.0.53
+typing_extensions==4.16.0
+wcwidth==0.9.6

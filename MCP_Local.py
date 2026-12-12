@@ -30,6 +30,8 @@ def listar_ferramentas():
 
 
 def _calcular(expressao):
+    if not isinstance(expressao, str) or not expressao.strip() or len(expressao) > 200:
+        raise ValueError("A expressão precisa ser um texto curto.")
     arvore = ast.parse(expressao, mode="eval")
 
     def avaliar(no):
@@ -48,7 +50,13 @@ def _calcular(expressao):
                 ast.Pow: lambda a, b: a**b,
                 ast.Mod: lambda a, b: a % b,
             }
-            return operadores[type(no.op)](avaliar(no.left), avaliar(no.right))
+            esquerda, direita = avaliar(no.left), avaliar(no.right)
+            if isinstance(no.op, ast.Pow) and abs(direita) > 100:
+                raise ValueError("O expoente máximo permitido é 100.")
+            resultado = operadores[type(no.op)](esquerda, direita)
+            if isinstance(resultado, (int, float)) and abs(resultado) > 1e100:
+                raise ValueError("O resultado excede o limite permitido.")
+            return resultado
         raise ValueError("A expressão aceita apenas números e operações matemáticas básicas.")
 
     return avaliar(arvore)
@@ -64,7 +72,7 @@ def chamar_ferramenta(nome, argumentos):
         else:
             raise ValueError(f"Ferramenta MCP desconhecida: {nome}")
         return {"content": [{"type": "text", "text": texto}], "isError": False}
-    except (KeyError, SyntaxError, ValueError, ZeroDivisionError) as erro:
+    except (KeyError, TypeError, SyntaxError, ValueError, ZeroDivisionError, OverflowError) as erro:
         return {"content": [{"type": "text", "text": f"Erro MCP: {erro}"}], "isError": True}
 
 

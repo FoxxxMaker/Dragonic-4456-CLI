@@ -32,13 +32,6 @@ if ($Backend -eq 'Auto') {
     Write-Host "Backend detectado automaticamente: $backendEfetivo"
 }
 
-if ($backendEfetivo -eq 'CUDA') {
-    & $venvPython -c "import sys; sys.exit(0 if (3, 10) <= sys.version_info[:2] <= (3, 12) else 1)"
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Os wheels CUDA aceitam Python 3.10, 3.11 ou 3.12. Use um desses interpretadores.'
-    }
-}
-
 $wheelIndex = if ($backendEfetivo -eq 'Vulkan') {
     'https://abetlen.github.io/llama-cpp-python/whl/vulkan'
 }
@@ -82,6 +75,13 @@ if (-not (Test-Path $venvPython)) {
 & $venvPython -c $checkPython
 if ($LASTEXITCODE -ne 0) {
     throw 'O ambiente .venv existente usa Python incompatível. Remova .venv e execute este script novamente.'
+}
+
+if ($backendEfetivo -eq 'CUDA') {
+    & $venvPython -c "import sys; sys.exit(0 if (3, 10) <= sys.version_info[:2] <= (3, 12) else 1)"
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Os wheels CUDA aceitam Python 3.10, 3.11 ou 3.12. Use um desses interpretadores.'
+    }
 }
 
 Write-Host 'Atualizando pip ...'

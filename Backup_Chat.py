@@ -55,6 +55,14 @@ def carregar_backup(caminho):
     """Lê e valida o formato de um backup salvo pelo Dragonic."""
     with Path(caminho).open("r", encoding="utf-8") as arquivo:
         backup = json.load(arquivo)
-    if backup.get("formato") != "dragonic-chat-backup-v1" or not isinstance(backup.get("mensagens"), list):
+    if not isinstance(backup, dict) or backup.get("formato") != "dragonic-chat-backup-v1":
         raise ValueError("O arquivo não é um backup válido do Dragonic.")
+    mensagens = backup.get("mensagens")
+    if not isinstance(mensagens, list) or any(
+        not isinstance(item, dict)
+        or item.get("papel") not in {"usuario", "assistente"}
+        or not isinstance(item.get("conteudo"), str)
+        for item in mensagens
+    ):
+        raise ValueError("O backup contém mensagens inválidas.")
     return backup

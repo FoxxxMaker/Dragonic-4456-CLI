@@ -8,8 +8,37 @@ import MCP_Local as MCP
 
 CAMINHO_CONFIGURACAO = Path(__file__).resolve().parent / "Config.json"
 
-with CAMINHO_CONFIGURACAO.open("r", encoding="utf-8") as arquivo:
-    config = json.load(arquivo)
+PADROES_CONFIG = {
+    "system_prompt": "System: Você é uma assistente útil, educada e inteligente.",
+    "max_tokens": 80,
+    "n_ctx": 2048,
+    "historico_max_mensagens": 10,
+    "backup_chats_habilitado": True,
+    "diretorio_backup_chats": "backups_chats",
+    "temperature": 0.2,
+    "stop": ["Usuário:", "\n\n"],
+    "echo": False,
+    "n_gpu_layers": 0,
+    "mcp_local_habilitado": True,
+}
+
+
+def _carregar_configuracao():
+    try:
+        with CAMINHO_CONFIGURACAO.open("r", encoding="utf-8") as arquivo:
+            dados = json.load(arquivo)
+        if not isinstance(dados, dict):
+            raise ValueError("a raiz precisa ser um objeto JSON")
+    except (OSError, json.JSONDecodeError, ValueError) as erro:
+        print(f"Configuração inválida; usando padrões ({erro}).")
+        dados = {}
+    configuracao = {**PADROES_CONFIG, **dados}
+    if not isinstance(configuracao["stop"], list) or not all(isinstance(item, str) for item in configuracao["stop"]):
+        configuracao["stop"] = PADROES_CONFIG["stop"][:]
+    return configuracao
+
+
+config = _carregar_configuracao()
 
 
 def salvar_configuracao():
@@ -41,10 +70,22 @@ def _gerar(modelo, prompt):
     return resposta["choices"][0]["text"].strip()
 
 
-def gerar_resposta(modelo, prompt):
+def _reduzir_prompt(prompt, historico, system_prompt, pergunta, n_ctx, max_tokens):
+    """Reduz turnos antigos usando uma estimativa conservadora de caracteres/token."""
+    limite_caracteres = max(512, (int(n_ctx) - int(max_tokens) - 32) * 4)
+    while len(prompt) > limite_caracteres and historico:
+        quantidade = 2 if len(historico) >= 2 else 1
+        del historico[:quantidade]
+        prompt = HISTORICO.montar_prompt(system_prompt, historico, pergunta)
+    return prompt
+
+
+def gerar_resposta(modelo, prompt, mcp_habilitado=True):
     """Gera a resposta e executa no máximo uma ferramenta MCP por turno."""
     texto = _gerar(modelo, prompt)
-    chamada = MCP.extrair_chamada(texto)
+    if config.get("echo") and texto.startswith(prompt):
+        texto = texto[len(prompt):].lstrip()
+    chamada = MCP.extrair_chamada(texto) if mcp_habilitado else None
     if chamada is None:
         return texto
 
@@ -86,19 +127,33 @@ def chat(modelo, entrada=input, saida=print, historico_inicial=None, system_prom
                 continue
 
             prompt = HISTORICO.montar_prompt(prompt_com_mcp, historico_contexto, pergunta)
-            texto_resposta = gerar_resposta(modelo, prompt)
+            prompt = _reduzir_prompt(
+                prompt,
+                historico_contexto,
+                prompt_com_mcp,
+                pergunta,
+                config.get("n_ctx", 2048),
+                config.get("max_tokens", 80),
+            )
+            texto_resposta = gerar_resposta(modelo, prompt, config.get("mcp_local_habilitado", True))
             for historico, limite in ((historico_contexto, limite_mensagens), (historico_backup, None)):
                 HISTORICO.adicionar_mensagem(historico, "usuario", pergunta, limite)
                 HISTORICO.adicionar_mensagem(historico, "assistente", texto_resposta, limite)
             saida(f"Model: {texto_resposta}")
     except (EOFError, KeyboardInterrupt):
         saida("Chat interrompido. Salvando a conversa atual...")
+    except (ValueError, RuntimeError, KeyError, TypeError) as erro:
+        saida(f"Não foi possível gerar a resposta: {erro}")
     finally:
         if config.get("backup_chats_habilitado", True):
-            caminho_backup = BACKUP.salvar_backup(
-                historico_backup,
-                system_prompt,
-                config.get("diretorio_backup_chats", "backups_chats"),
-            )
+            try:
+                caminho_backup = BACKUP.salvar_backup(
+                    historico_backup,
+                    system_prompt,
+                    config.get("diretorio_backup_chats", "backups_chats"),
+                )
+            except (OSError, TypeError, ValueError) as erro:
+                saida(f"Não foi possível salvar o backup: {erro}")
+                caminho_backup = None
             if caminho_backup is not None:
                 saida(f"Backup salvo em: {caminho_backup}")

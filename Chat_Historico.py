@@ -5,6 +5,18 @@ persistência existir, as funções de leitura e gravação podem ficar na camad
 que chama estas funções.
 """
 
+LimiteTurnos = 5
+
+def adicionar_turno(historico, pergunta, resposta):
+    """Adiciona um turno de conversa (pergunta e resposta) ao histórico."""
+    historico.append({"papel": "usuario", "conteudo": pergunta})
+    historico.append({"papel": "assistente", "conteudo": resposta})
+
+def VerificadorLimiteTurnos(historico, limite_turnos):
+    """Verifica se o histórico excede o limite de turnos e remove os mais antigos."""
+    if limite_turnos is not None and len(historico) > limite_turnos:
+        historico[:] = historico[-limite_turnos * 2:]
+
 
 def criar_historico():
     """Cria uma lista vazia de mensagens para um novo chat."""
@@ -13,9 +25,12 @@ def criar_historico():
 
 def adicionar_mensagem(historico, papel, conteudo, limite_mensagens):
     """Adiciona uma mensagem e mantém apenas o número de mensagens definido."""
+    if limite_mensagens == 0:
+        historico.clear()
+        return    
     historico.append({"papel": papel, "conteudo": conteudo})
 
-    if limite_mensagens is not None and limite_mensagens > 0:
+    if limite_mensagens is not None:
         del historico[:-limite_mensagens]
 
 

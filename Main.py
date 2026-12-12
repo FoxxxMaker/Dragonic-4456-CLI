@@ -53,7 +53,7 @@ def obter_modelo():
             CH.config.get("n_ctx", 2048),
             CH.config.get("n_gpu_layers", 0),
         )
-    except RuntimeError as erro:
+    except (ImportError, OSError, RuntimeError, ValueError) as erro:
         INTERFACE.mostrar_mensagem(str(erro))
         input("Pressione ENTER para voltar: ")
         return None
@@ -61,8 +61,18 @@ def obter_modelo():
 
 
 def _salvar_alteracao(chave, valor):
+    anterior = CH.config.get(chave)
     CH.config[chave] = valor
-    CH.salvar_configuracao()
+    try:
+        CH.salvar_configuracao()
+    except (OSError, TypeError, ValueError) as erro:
+        if anterior is None:
+            CH.config.pop(chave, None)
+        else:
+            CH.config[chave] = anterior
+        INTERFACE.mostrar_mensagem(f"Não foi possível salvar a configuração: {erro}")
+        return False
+    return True
 
 
 def _editar_numero(chave, tipo, minimo, rotulo):
@@ -127,12 +137,17 @@ def configurar_sistema():
             carregado = obter_modelo()
             if carregado is not None:
                 modelo, _ = carregado
-                resultado = Benchmark.executar(modelo, CH.config)
-                INTERFACE.mostrar_mensagem(
-                    f"{resultado['tokens']} tokens em {resultado['duracao_segundos']:.2f}s "
-                    f"({resultado['tokens_por_segundo']:.2f} tokens/s)."
-                )
-                input("Pressione ENTER para voltar às configurações: ")
+                try:
+                    resultado = Benchmark.executar(modelo, CH.config)
+                    INTERFACE.mostrar_mensagem(
+                        f"{resultado['tokens']} tokens em {resultado['duracao_segundos']:.2f}s "
+                        f"({resultado['tokens_por_segundo']:.2f} tokens/s)."
+                    )
+                    input("Pressione ENTER para voltar às configurações: ")
+                finally:
+                    if hasattr(modelo, "close"):
+                        modelo.close()
+                    del modelo
         else:
             INTERFACE.mostrar_mensagem("Opção inválida.")
             input("Pressione ENTER para continuar: ")
@@ -239,7 +254,12 @@ def main():
             carregado = obter_modelo()
             if carregado is not None:
                 modelo, nome_modelo = carregado
-                CH.chat(modelo, nome_modelo=nome_modelo)
+                try:
+                    CH.chat(modelo, nome_modelo=nome_modelo)
+                finally:
+                    if hasattr(modelo, "close"):
+                        modelo.close()
+                    del modelo
         elif escolha == "2":
             configurar_sistema()
         elif escolha == "3":
