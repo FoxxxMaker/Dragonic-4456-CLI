@@ -61,15 +61,20 @@ def obter_modelo():
 
 
 def _salvar_alteracao(chave, valor):
-    anterior = CH.config.get(chave)
-    CH.config[chave] = valor
+    configuracao_validada = CH.validar_configuracao({**CH.config, chave: valor})
+    if configuracao_validada.get(chave) != valor:
+        INTERFACE.mostrar_mensagem(
+            f"Valor rejeitado para {chave}; confira os limites descritos na documentação."
+        )
+        return False
+    anterior = CH.config.copy()
+    CH.config.clear()
+    CH.config.update(configuracao_validada)
     try:
         CH.salvar_configuracao()
     except (OSError, TypeError, ValueError) as erro:
-        if anterior is None:
-            CH.config.pop(chave, None)
-        else:
-            CH.config[chave] = anterior
+        CH.config.clear()
+        CH.config.update(anterior)
         INTERFACE.mostrar_mensagem(f"Não foi possível salvar a configuração: {erro}")
         return False
     return True

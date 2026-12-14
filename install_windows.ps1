@@ -1,6 +1,7 @@
 #requires -Version 5.1
 <#
-Instalacao do Dragonic no Windows x64 usando apenas wheels precompilados.
+Fluxo candidato de instalacao no Windows x64 usando wheels precompilados.
+Este script nao declara compatibilidade ate passar por smoke test em Windows limpo.
 Evita que o pip tente compilar llama-cpp-python com CMake/MSVC.
 Uso: powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
 #>
@@ -9,7 +10,7 @@ param(
     [ValidateSet('CPU', 'Vulkan', 'CUDA', 'Auto')]
     [string]$Backend = 'CPU',
     [ValidateSet('cu118', 'cu121', 'cu122', 'cu123', 'cu124', 'cu125', 'cu130', 'cu132')]
-    [string]$CudaVersion = 'cu121'
+    [string]$CudaVersion = 'cu124'
 )
 
 Set-StrictMode -Version Latest
@@ -41,7 +42,7 @@ elseif ($backendEfetivo -eq 'CUDA') {
 else {
     'https://abetlen.github.io/llama-cpp-python/whl/cpu'
 }
-$checkPython = "import sys, struct; print('Python:', sys.version.split()[0], 'arquitetura:', struct.calcsize('P') * 8, 'bits'); sys.exit(0 if (3, 10) <= sys.version_info[:2] <= (3, 13) and struct.calcsize('P') == 8 else 1)"
+$checkPython = "import sys, struct; print('Python:', sys.version.split()[0], 'arquitetura:', struct.calcsize('P') * 8, 'bits'); sys.exit(0 if (3, 12) <= sys.version_info[:2] <= (3, 13) and struct.calcsize('P') == 8 else 1)"
 
 if ($env:OS -ne 'Windows_NT') {
     throw 'Este instalador foi feito para Windows. Consulte o README para Linux.'
@@ -50,7 +51,15 @@ if ($env:OS -ne 'Windows_NT') {
 if (-not (Test-Path $venvPython)) {
     if (Get-Command 'py' -ErrorAction SilentlyContinue) {
         $pythonCommand = 'py'
-        $pythonArgs = @('-3')
+        $pythonArgs = @('-3.12')
+        & $pythonCommand @pythonArgs -c $checkPython
+        if ($LASTEXITCODE -ne 0) {
+            $pythonArgs = @('-3.13')
+            & $pythonCommand @pythonArgs -c $checkPython
+        }
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Python 3.12 ou 3.13 x64 não encontrado pelo launcher py. Instale uma dessas versões.'
+        }
     }
     elseif (Get-Command 'python' -ErrorAction SilentlyContinue) {
         $pythonCommand = 'python'
@@ -62,7 +71,7 @@ if (-not (Test-Path $venvPython)) {
 
     & $pythonCommand @pythonArgs -c $checkPython
     if ($LASTEXITCODE -ne 0) {
-        throw 'Use Python 3.10 a 3.13 de 64 bits (recomendado: Python 3.12 x64).'
+        throw 'Use Python 3.12 ou 3.13 de 64 bits (recomendado: Python 3.12 x64).'
     }
 
     Write-Host 'Criando ambiente virtual em .venv ...'
@@ -78,9 +87,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if ($backendEfetivo -eq 'CUDA') {
-    & $venvPython -c "import sys; sys.exit(0 if (3, 10) <= sys.version_info[:2] <= (3, 12) else 1)"
+    & $venvPython -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)"
     if ($LASTEXITCODE -ne 0) {
-        throw 'Os wheels CUDA aceitam Python 3.10, 3.11 ou 3.12. Use um desses interpretadores.'
+        throw 'Com numpy 2.5.5 e os wheels CUDA disponíveis, use Python 3.12.'
     }
 }
 
@@ -102,7 +111,7 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Dependencias inconsistentes no ambiente virtual.'
 }
 
-& $venvPython -c "from llama_cpp import Llama, llama_supports_gpu_offload; import colorama; print('OK: llama_cpp e colorama importados'); print('GPU offload:', llama_supports_gpu_offload())"
+& $venvPython -c "import sys; from llama_cpp import Llama, llama_supports_gpu_offload; import colorama; gpu = llama_supports_gpu_offload(); print('GPU offload:', gpu); sys.exit(0 if sys.argv[1] == 'CPU' or gpu else 1)" $backendEfetivo
 if ($LASTEXITCODE -ne 0) {
     throw 'A importacao falhou. Verifique DLLs/Visual C++ Redistributable do Windows; nenhuma compilacao foi realizada.'
 }

@@ -46,4 +46,6 @@ def carregar_modelo(caminho, n_ctx=2048, n_gpu_layers=0):
             n_gpu_layers=n_gpu_layers,
             verbose=False,
         )
+    if llm.metadata.get("tokenizer.chat_template") or llm.metadata.get("tokenizer.chat_template.default"):
+        llm.chat_format = "chat_template.default"
     return llm

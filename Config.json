@@ -6,6 +6,6 @@
     "backup_chats_habilitado": true,
     "diretorio_backup_chats": "backups_chats",
     "temperature": 0.2,
-    "stop": ["Usuário:", "\n\n"],
+    "stop": [],
     "echo": false
 }

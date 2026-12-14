@@ -10,9 +10,11 @@ Dragonic 4456 é um protótipo de chat local em Python. Ele carrega modelos `.gg
 - Chat local com histórico em memória e backup automático da sessão em JSON.
 - Configuração em `Config.json`.
 
-## Instalação no Windows (recomendada)
+## Fluxo de instalação Windows (ainda não validado)
 
-Requisitos: **Windows x64 e Python 3.10–3.13 de 64 bits** (recomendado Python 3.12 x64), com acesso à internet.
+O instalador e o smoke test estão preparados, mas este projeto ainda não declara compatibilidade com Windows. Só considere esse sistema validado depois de concluir `tests/windows_clean_install.ps1` em uma máquina Windows limpa para o backend que pretende distribuir.
+
+Requisitos: **Windows x64 e Python 3.12 ou 3.13 de 64 bits** (recomendado Python 3.12 x64), com acesso à internet.
 
 No PowerShell, dentro da pasta clonada ou extraída do projeto:
 
@@ -28,18 +30,25 @@ Depois, coloque um modelo `.gguf` em `Models/` e execute:
 .\.venv\Scripts\python.exe Main.py
 ```
 
-O modo padrão utiliza CPU. Para instalar GPU AMD/Intel/Vulkan, execute `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend Vulkan`; para uma NVIDIA, use `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CUDA -CudaVersion cu121`. `-Backend Auto` detecta NVIDIA primeiro e Vulkan em seguida. Depois, no console, abra `2` e ajuste `Camadas na GPU (Vulkan/CUDA)` para `-1` (todas) ou para a quantidade que couber na VRAM. Consulte [Instalação](docs/Instalação.md) para diagnóstico de erros.
+O modo padrão utiliza CPU. Para instalar GPU AMD/Intel/Vulkan, execute `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend Vulkan`; para uma NVIDIA, use `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CUDA -CudaVersion cu124`. `-Backend Auto` detecta NVIDIA primeiro e Vulkan em seguida. Depois, no console, abra `2` e ajuste `Camadas na GPU (Vulkan/CUDA)` para `-1` (todas) ou para a quantidade que couber na VRAM. Consulte [Instalação](docs/Instalação.md) para diagnóstico de erros.
 
-## Linux / instalação manual
+## Linux
 
-Use Python 3.10–3.13 e um ambiente virtual. Em Linux, instalar `llama-cpp-python` pode exigir ferramentas de compilação C/C++ caso não exista wheel adequado.
+O instalador cria `.venv`, valida Python 3.12–3.15 e instala o backend CPU por padrão usando wheels binários. Em Fedora 45 com Python 3.15.2, a importação e uma inferência curta em CPU foram verificadas. Se não houver wheel compatível, ele falha com uma mensagem clara em vez de compilar silenciosamente.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python Main.py
+chmod +x install_linux.sh
+./install_linux.sh
+.venv/bin/python Main.py
 ```
+
+Opções disponíveis: `./install_linux.sh --backend vulkan` e `./install_linux.sh --backend cuda --cuda-version cu121`. A disponibilidade de wheels depende da versão do Python, arquitetura e backend.
+
+## Diagnóstico e pacote de distribuição
+
+Para exportar um relatório local de sistema e dependências, execute `python Diagnostico.py --output diagnostico.json`. O relatório não inclui conversas, credenciais nem telemetria.
+
+Para gerar um ZIP reproduzível com código, documentação, licença, instaladores e testes, use `python empacotar.py`. Ambientes, caches, modelos GGUF e backups locais são excluídos.
 
 ## Configuração
 

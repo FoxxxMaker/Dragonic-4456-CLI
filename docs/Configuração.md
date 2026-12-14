@@ -2,6 +2,8 @@
 
 O arquivo Config.json talvez seja um dos mais importantes desse código, é ele quem rege quem é o modelo. 
 
+Os valores de `Config.json` são validados no início. Campos inválidos ou desconhecidos geram uma mensagem e recebem os padrões adequados, sem encerrar a aplicação. `max_tokens` deve ser menor que `n_ctx`; limites numéricos são aplicados para impedir configurações fora do intervalo suportado.
+
 Temos a seguinte estrutura:
 
 - system_prompt
@@ -9,6 +11,12 @@ Temos a seguinte estrutura:
 - temperature
 - stop
 - echo
+- n_ctx
+- historico_max_mensagens
+- backup_chats_habilitado
+- diretorio_backup_chats
+- n_gpu_layers
+- mcp_local_habilitado
 
 ## System_Prompt, o que é?
 
@@ -18,7 +26,7 @@ só que instantâneamente rápido.
 
 ## max_tokens
 
-É o máximo de palavras que seu modelo pode gerar, é um limite imposto, pois o modelo só saberá a hora de parar vindo dessa configuração
+É o máximo de tokens que seu modelo pode gerar, é um limite imposto, pois o modelo só saberá a hora de parar vindo dessa configuração
 em específico.
 
 ## temperature
@@ -30,7 +38,7 @@ testar.
 
 ## Stop
 
-Controla até aonde vai o chat, geralmente usado para interromper o modelo.
+Lista de sequências personalizadas para interromper a geração. O padrão é `[]`: os chat templates GGUF já fornecem seus próprios marcadores de fim de turno. Sequências como `\n\n` podem cortar respostas estruturadas antes da hora.
 
 ## Echo
 
