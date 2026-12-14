@@ -1,3 +1,4 @@
+import atexit
 import logging
 import sys
 import time
@@ -28,16 +29,27 @@ def configurar_logging():
 
 if __name__ == "__main__":
     configurar_logging()
+    logging.getLogger("dragonic.main").info("Inicializando Dragonic")
 
-from colorama import Fore, Style, init
+    def registrar_encerramento():
+        logging.getLogger("dragonic.main").info("Dragonic encerrado")
+        logging.shutdown()
 
-import Backup_Chat as BACKUP
-import Benchmark
-import Carregar_Modelo as CM
-import Chat as CH
-import Checar_Tamanho as CHK
-import Interface_CLI as INTERFACE
-import MCP_Integracoes as MCP_INTEGRACOES
+    atexit.register(registrar_encerramento)
+
+try:
+    from colorama import Fore, Style, init
+
+    import Backup_Chat as BACKUP
+    import Benchmark
+    import Carregar_Modelo as CM
+    import Chat as CH
+    import Checar_Tamanho as CHK
+    import Interface_CLI as INTERFACE
+    import MCP_Integracoes as MCP_INTEGRACOES
+except Exception:
+    logging.getLogger("dragonic.main").exception("Falha ao importar dependências do Dragonic")
+    raise
 
 
 LOG = logging.getLogger("dragonic.main")

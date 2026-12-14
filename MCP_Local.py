@@ -2,11 +2,14 @@
 
 import ast
 import json
+import logging
 import re
 from datetime import datetime
 
 
 PADRAO_CHAMADA = re.compile(r"<mcp>\s*(\{.*?\})\s*</mcp>", re.DOTALL)
+LOG = logging.getLogger("dragonic.mcp")
+LOG.addHandler(logging.NullHandler())
 
 
 def listar_ferramentas():
@@ -64,6 +67,7 @@ def _calcular(expressao):
 
 def chamar_ferramenta(nome, argumentos):
     """Executa uma ferramenta e devolve uma resposta inspirada em tools/call."""
+    LOG.info("Executando ferramenta MCP: %s", nome)
     try:
         if nome == "hora_atual":
             texto = datetime.now().strftime("Data e hora local: %d/%m/%Y %H:%M:%S")
@@ -71,9 +75,14 @@ def chamar_ferramenta(nome, argumentos):
             texto = f"Resultado: {_calcular(argumentos['expressao'])}"
         else:
             raise ValueError(f"Ferramenta MCP desconhecida: {nome}")
+        LOG.info("Ferramenta MCP concluída: %s", nome)
         return {"content": [{"type": "text", "text": texto}], "isError": False}
     except (KeyError, TypeError, SyntaxError, ValueError, ZeroDivisionError, OverflowError) as erro:
+        LOG.exception("Falha na ferramenta MCP: %s", nome)
         return {"content": [{"type": "text", "text": f"Erro MCP: {erro}"}], "isError": True}
+    except Exception:
+        LOG.exception("Falha inesperada na ferramenta MCP: %s", nome)
+        raise
 
 
 def extrair_chamada(texto):

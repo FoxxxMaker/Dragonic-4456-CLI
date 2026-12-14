@@ -50,6 +50,8 @@ Para exportar um relatório local de sistema e dependências, execute `python Di
 
 Ao iniciar `Main.py`, o aplicativo grava eventos e erros em `logs/dragonic.log`. O arquivo gira ao atingir 1 MB e mantém até três cópias anteriores. Se a pasta não puder ser criada, os erros aparecem no terminal. Para relatar uma falha no Beta, envie o trecho relevante do log e o diagnóstico. Revise o log antes de compartilhar: mensagens de exceção produzidas por dependências podem conter dados sensíveis. O aplicativo não registra perguntas nem respostas deliberadamente.
 
+O log inclui inicialização e encerramento do processo, falhas de importação de dependências, medidas e falhas do benchmark e execução e falhas das ferramentas MCP locais. O encerramento é registrado também quando uma exceção termina o programa; interrupções forçadas do processo podem impedir esse registro.
+
 Para gerar um ZIP reproduzível com código, documentação, licença, instaladores e testes, use `python empacotar.py`. Ambientes, caches, modelos GGUF e backups locais são excluídos.
 
 ## Configuração
