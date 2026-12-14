@@ -1,4 +1,6 @@
 import json
+import logging
+import time
 from pathlib import Path
 
 import Backup_Chat as BACKUP
@@ -6,6 +8,8 @@ import Chat_Historico as HISTORICO
 import MCP_Local as MCP
 
 CAMINHO_CONFIGURACAO = Path(__file__).resolve().parent / "Config.json"
+LOG = logging.getLogger("dragonic.chat")
+LOG.addHandler(logging.NullHandler())
 
 PADROES_CONFIG = {
     "system_prompt": "System: Você é uma assistente útil, educada e inteligente.",
@@ -74,8 +78,10 @@ def validar_configuracao(dados):
         erros.append("stop")
         resultado["stop"] = PADROES_CONFIG["stop"][:]
     if erros:
+        LOG.warning("Configuração inválida nos campos: %s", ", ".join(sorted(set(erros))))
         print("Configuração inválida nos campos " + ", ".join(sorted(set(erros))) + "; usando padrões nesses campos.")
     if resultado["max_tokens"] >= resultado["n_ctx"]:
+        LOG.warning("max_tokens deve ser menor que n_ctx; usando o padrão")
         print("Configuração inválida: max_tokens deve ser menor que n_ctx; usando o padrão de max_tokens.")
         resultado["max_tokens"] = PADROES_CONFIG["max_tokens"]
     return resultado
@@ -88,6 +94,7 @@ def _carregar_configuracao():
         if not isinstance(dados, dict):
             raise ValueError("a raiz precisa ser um objeto JSON")
     except (OSError, json.JSONDecodeError, ValueError) as erro:
+        LOG.warning("Falha ao ler configuração; usando padrões: %s", erro)
         print(f"Configuração inválida; usando padrões ({erro}).")
         dados = {}
     return validar_configuracao(dados)
@@ -306,7 +313,14 @@ def chat(
                 continue
 
             mcp_habilitado = config.get("mcp_local_habilitado", True)
-            if _template_gguf_disponivel(modelo) and callable(getattr(modelo, "create_chat_completion", None)):
+            usar_template = _template_gguf_disponivel(modelo) and callable(
+                getattr(modelo, "create_chat_completion", None)
+            )
+            inicio = time.perf_counter()
+            LOG.info("Gerando resposta; modelo=%s; modo=%s; historico_mensagens=%s; mcp=%s",
+                     nome_modelo or "desconhecido", "chat" if usar_template else "texto",
+                     len(historico_contexto), mcp_habilitado)
+            if usar_template:
                 mensagens = _ajustar_contexto_chat(modelo, historico_contexto, prompt_com_mcp, pergunta)
                 texto_resposta = gerar_resposta_chat(
                     modelo, mensagens, mcp_habilitado, historico_contexto, prompt_com_mcp, pergunta
@@ -318,6 +332,8 @@ def chat(
                 texto_resposta = gerar_resposta(
                     modelo, prompt, mcp_habilitado, historico_contexto, prompt_com_mcp, pergunta
                 )
+            LOG.info("Resposta gerada; modelo=%s; duracao_segundos=%.2f",
+                     nome_modelo or "desconhecido", time.perf_counter() - inicio)
 
             HISTORICO.adicionar_turno(historico_contexto, pergunta, texto_resposta)
             HISTORICO.VerificadorLimiteTurnos(historico_contexto, limite_turnos)
@@ -328,6 +344,7 @@ def chat(
     except (EOFError, KeyboardInterrupt):
         saida("Chat interrompido. Salvando a conversa atual...")
     except (ValueError, RuntimeError, KeyError, TypeError) as erro:
+        LOG.exception("Falha ao gerar resposta; modelo=%s", nome_modelo or "desconhecido")
         saida(f"Não foi possível gerar a resposta: {erro}")
     finally:
         if config.get("backup_chats_habilitado", True):
@@ -338,8 +355,10 @@ def chat(
                     config.get("diretorio_backup_chats", "backups_chats"),
                 )
             except (OSError, TypeError, ValueError) as erro:
+                LOG.exception("Falha ao salvar backup")
                 saida(f"Não foi possível salvar o backup: {erro}")
                 caminho_backup = None
 
             if caminho_backup is not None:
+                LOG.info("Backup salvo: %s", caminho_backup.name)
                 saida(f"Backup salvo em: {caminho_backup}")

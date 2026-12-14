@@ -1,6 +1,33 @@
+import logging
 import sys
 import time
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
+
+
+def configurar_logging():
+    """Registra diagnósticos locais sem poluir a interface do terminal."""
+    logger = logging.getLogger("dragonic")
+    if logger.handlers:
+        return
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    try:
+        pasta = Path(__file__).resolve().parent / "logs"
+        pasta.mkdir(exist_ok=True)
+        handler = RotatingFileHandler(
+            pasta / "dragonic.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8"
+        )
+    except OSError:
+        handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(logging.Formatter(
+        "%(asctime)s %(levelname)s %(name)s: %(message)s"
+    ))
+    logger.addHandler(handler)
+
+
+if __name__ == "__main__":
+    configurar_logging()
 
 from colorama import Fore, Style, init
 
@@ -13,6 +40,7 @@ import Interface_CLI as INTERFACE
 import MCP_Integracoes as MCP_INTEGRACOES
 
 
+LOG = logging.getLogger("dragonic.main")
 DIRETORIO_MODELOS = Path(__file__).resolve().parent / "Models"
 
 
@@ -47,6 +75,8 @@ def obter_modelo():
     path = carregar_modelo()
     if path is None or not CHK.checar_tamanho(path):
         return None
+    LOG.info("Carregando modelo %s; n_ctx=%s; n_gpu_layers=%s",
+             path.name, CH.config.get("n_ctx", 2048), CH.config.get("n_gpu_layers", 0))
     try:
         modelo = CM.carregar_modelo(
             path,
@@ -54,9 +84,11 @@ def obter_modelo():
             CH.config.get("n_gpu_layers", 0),
         )
     except (ImportError, OSError, RuntimeError, ValueError) as erro:
+        LOG.exception("Falha ao carregar modelo %s", path.name)
         INTERFACE.mostrar_mensagem(str(erro))
         input("Pressione ENTER para voltar: ")
         return None
+    LOG.info("Modelo carregado: %s", path.name)
     return modelo, path.name
 
 
@@ -73,6 +105,7 @@ def _salvar_alteracao(chave, valor):
     try:
         CH.salvar_configuracao()
     except (OSError, TypeError, ValueError) as erro:
+        LOG.exception("Falha ao salvar configuração")
         CH.config.clear()
         CH.config.update(anterior)
         INTERFACE.mostrar_mensagem(f"Não foi possível salvar a configuração: {erro}")
@@ -175,6 +208,7 @@ def gerenciar_chats():
     try:
         backup = BACKUP.carregar_backup(backups[indice])
     except (OSError, ValueError):
+        LOG.exception("Falha ao abrir backup %s", backups[indice].name)
         INTERFACE.mostrar_mensagem("Não foi possível abrir esse backup.")
         input("Pressione ENTER para voltar: ")
         return
@@ -280,4 +314,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        LOG.exception("Falha inesperada no console")
+        print("Ocorreu um erro inesperado. Consulte o log do Dragonic ou a saída de erros.")
+        raise SystemExit(1)

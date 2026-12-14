@@ -1,5 +1,3 @@
-import contextlib
-import os
 import subprocess
 
 
@@ -39,13 +37,12 @@ def carregar_modelo(caminho, n_ctx=2048, n_gpu_layers=0):
             "Execute install_windows.ps1 -Backend Vulkan ou -Backend CUDA."
         )
 
-    with open(os.devnull, "w") as fnull, contextlib.redirect_stderr(fnull):
-        llm = Llama(
-            model_path=str(caminho),
-            n_ctx=n_ctx,
-            n_gpu_layers=n_gpu_layers,
-            verbose=False,
-        )
+    llm = Llama(
+        model_path=str(caminho),
+        n_ctx=n_ctx,
+        n_gpu_layers=n_gpu_layers,
+        verbose=False,
+    )
     if llm.metadata.get("tokenizer.chat_template") or llm.metadata.get("tokenizer.chat_template.default"):
         llm.chat_format = "chat_template.default"
     return llm
