@@ -1,15 +1,23 @@
 import json
 import logging
 import time
+import Benchmark
 from pathlib import Path
 
 import Backup_Chat as BACKUP
 import Chat_Historico as HISTORICO
 import MCP_Local as MCP
+from prompt_toolkit import PromptSession
+from prompt_toolkit.completion import WordCompleter
 
 CAMINHO_CONFIGURACAO = Path(__file__).resolve().parent / "Config.json"
 LOG = logging.getLogger("dragonic.chat")
 LOG.addHandler(logging.NullHandler())
+
+caminho_comandos = Path(__file__).resolve().parent / "Comandos.json"
+
+with caminho_comandos.open(encoding="utf-8") as arquivo:
+    comandos = json.load(arquivo)
 
 PADROES_CONFIG = {
     "system_prompt": "System: Você é uma assistente útil, educada e inteligente.",
@@ -32,6 +40,7 @@ LIMITES_CONFIG = {
     "temperature": (0.0, 5.0),
     "n_gpu_layers": (-1, 4096),
 }
+
 
 
 def validar_configuracao(dados):
@@ -281,6 +290,8 @@ def gerar_resposta_chat(modelo, mensagens, mcp_habilitado=True, historico=None, 
     texto, nativa = _gerar_chat_com_ferramentas(modelo, mensagens, mcp_habilitado)
     chamada = nativa or (MCP.extrair_chamada(texto) if mcp_habilitado else None)
     if chamada is None:
+        if mcp_habilitado and "<mcp>" in texto:
+            return "Erro MCP: chamada inválida. Verifique o formato dos argumentos."
         return texto
     nome, argumentos = chamada
     resultado = MCP.chamar_ferramenta(nome, argumentos)
@@ -305,6 +316,12 @@ def chat(
     system_prompt=None,
     nome_modelo=None,
 ):
+    completer = WordCompleter(
+    list(comandos),
+    sentence=True,
+    meta_dict=comandos
+)
+
     """Executa um chat novo ou retomado e salva sua sessão ao encerrar."""
     historico_backup = list(historico_inicial or [])
     limite_mensagens = config.get("historico_max_mensagens", 10)
@@ -323,11 +340,14 @@ def chat(
     try:
         if entrada is input:
             from prompt_toolkit import PromptSession
-            entrada = PromptSession().prompt
+            entrada = PromptSession(
+                completer=completer,
+                complete_while_typing=True,
+            ).prompt
 
         while True:
             pergunta = entrada("Você: ")
-            if pergunta.lower() in ["sair", "exit", "quit"]:
+            if pergunta.lower() in ["sair", "exit", "quit", "/exit"]:
                 saida("Encerrando o chat. Até mais!")
                 break
 
@@ -360,6 +380,21 @@ def chat(
                 HISTORICO.VerificadorLimiteTurnos(historico_contexto, limite_turnos)
                 HISTORICO.adicionar_turno(historico_backup, pergunta, texto_resposta)
                 saida(f"Model: {texto_resposta}")
+                continue
+            if pergunta.strip().lower() == "/benchmark":
+                resultado = Benchmark.executar(modelo, config)
+                saida(f"{resultado['tokens_por_segundo']:.2f} tokens/s")
+                continue 
+                if pergunta.strip().lower() == "/chats":
+                    backups = BACKUP.listar_backups(
+                    config["diretorio_backup_chats"]
+        )
+
+                for arquivo in backups:
+                    saida(arquivo.name) 
+
+                if not backups:
+                    saida("Nenhuma conversa salva.")
                 continue
 
             mcp_habilitado = config.get("mcp_local_habilitado", True)

@@ -1,0 +1,8 @@
+{
+    "/mcp": "Listar ferramentas MCP",
+    "/calcular": "Calcular expressão matemática",
+    "/hora_atual": "Exibir hora local",
+    "/exit": "Sair do chat",
+    "/benchmark": "Executar benchmark do modelo",
+    "/chats": "Listar chats salvos"
+}

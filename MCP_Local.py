@@ -124,3 +124,8 @@ def instrucao_para_modelo():
         '<mcp>{"name":"nome_da_ferramenta","arguments":{}}</mcp>. '
         "Você receberá o resultado para então responder ao usuário."
     )
+
+def Tratamento_Erros():
+    """Retorna instruções e exemplos para o modelo lidar com erros."""
+
+    
