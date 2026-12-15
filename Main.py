@@ -100,6 +100,8 @@ def obter_modelo():
         INTERFACE.mostrar_mensagem(str(erro))
         input("Pressione ENTER para voltar: ")
         return None
+    if modelo is None:
+        return None
     LOG.info("Modelo carregado: %s", path.name)
     return modelo, path.name
 

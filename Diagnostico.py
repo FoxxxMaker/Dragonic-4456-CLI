@@ -11,11 +11,20 @@ import sys
 from pathlib import Path
 
 
-def _memoria_total_bytes():
+def _memoria_total_bytes(disponivel=False):
+    if disponivel and platform.system() == "Linux":
+        try:
+            for linha in Path("/proc/meminfo").read_text().splitlines():
+                if linha.startswith("MemAvailable:"):
+                    return int(linha.split()[1]) * 1024
+        except (OSError, ValueError, IndexError):
+            pass
+        return None
     try:
         paginas = os.sysconf("SC_PHYS_PAGES")
         tamanho_pagina = os.sysconf("SC_PAGE_SIZE")
-        return paginas * tamanho_pagina
+        if not disponivel:
+            return paginas * tamanho_pagina
     except (AttributeError, OSError, ValueError):
         pass
     try:
@@ -31,7 +40,7 @@ def _memoria_total_bytes():
         estado = MEMORYSTATUSEX()
         estado.dwLength = ctypes.sizeof(estado)
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(estado)):
-            return estado.ullTotalPhys
+            return estado.ullAvailPhys if disponivel else estado.ullTotalPhys
     except (AttributeError, OSError):
         pass
     return None
@@ -43,7 +52,7 @@ def _gpu_nvidia():
         return []
     try:
         resultado = subprocess.run(
-            [comando, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
+            [comando, "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=5, check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -52,20 +61,22 @@ def _gpu_nvidia():
         return []
     placas = []
     for linha in resultado.stdout.splitlines():
-        partes = [parte.strip() for parte in linha.split(",", 1)]
-        if len(partes) == 2:
-            try:
-                vram_mib = int(partes[1])
-            except ValueError:
-                vram_mib = None
-            placas.append({"nome": partes[0], "vram_bytes": vram_mib * 1024 * 1024 if vram_mib is not None else None})
+        partes = [parte.strip() for parte in linha.rsplit(",", 2)]
+        if len(partes) == 3:
+            placa = {"nome": partes[0]}
+            for chave, valor in zip(("vram_bytes", "vram_disponivel_bytes"), partes[1:]):
+                try:
+                    placa[chave] = max(0, int(valor)) * 1024 * 1024
+                except ValueError:
+                    placa[chave] = None
+            placas.append(placa)
     return placas
 
 
 def _gpu_sistema():
     if platform.system() == "Linux":
         placas = []
-        for dispositivo in Path("/sys/class/drm").glob("card[0-9]/device"):
+        for dispositivo in Path("/sys/class/drm").glob("card[0-9]*/device"):
             try:
                 vendor = (dispositivo / "vendor").read_text(encoding="ascii").strip()
                 produto = (dispositivo / "device").read_text(encoding="ascii").strip()
@@ -75,7 +86,13 @@ def _gpu_sistema():
                 vram = int((dispositivo / "mem_info_vram_total").read_text().strip())
             except (OSError, ValueError):
                 vram = None
-            placas.append({"nome": f"GPU PCI {vendor}:{produto}", "vram_bytes": vram})
+            try:
+                usada = int((dispositivo / "mem_info_vram_used").read_text().strip())
+                livre = max(0, vram - usada) if vram is not None else None
+            except (OSError, ValueError):
+                livre = None
+            placas.append({"nome": f"GPU PCI {vendor}:{produto}", "vram_bytes": vram,
+                           "vram_disponivel_bytes": livre})
         return placas
     if platform.system() == "Windows" and shutil.which("powershell"):
         comando = (
@@ -155,6 +172,7 @@ def gerar_relatorio():
         "python": platform.python_version(),
         "cpu": {"processador": _nome_processador(), "nucleos_logicos": os.cpu_count()},
         "ram_total_bytes": _memoria_total_bytes(),
+        "ram_disponivel_bytes": _memoria_total_bytes(disponivel=True),
         "gpu": gpu,
         "vram_total_bytes": sum(item["vram_bytes"] for item in gpu if isinstance(item.get("vram_bytes"), int)),
         "gpu_fonte_deteccao": fonte_gpu,

@@ -17,10 +17,11 @@ ARQUIVOS_RAIZ = {
     "Backup_Chat.py", "Benchmark.py", "Carregar_Modelo.py", "Chat.py", "Chat_Historico.py",
     "Checar_Tamanho.py", "Config.json", "Diagnostico.py", "empacotar.py", "Interface_CLI.py",
     "LICENSE", "Main.py", "MCP_Integracoes.py", "MCP_Local.py", "README.md",
-    "install_linux.sh", "install_windows.ps1", "requirements.txt",
+    "install_linux.sh", "install_windows.ps1", "requirements.txt", "Comandos.json"
 }
 CONFIG_DISTRIBUICAO = {
     "system_prompt": "System: Você é uma assistente útil, educada e inteligente. Responda em português de forma natural. Não repita frases desnecessariamente. Não gere símbolos aleatórios. Seja clara e amigável.",
+    "system_prompt_erro_mcp": "Explique o erro, sua causa e solução de forma objetiva.",
     "max_tokens": 80,
     "n_ctx": 2048,
     "historico_max_mensagens": 10,
@@ -41,7 +42,7 @@ def _arquivos_do_projeto():
         if (
             (len(relativo.parts) == 1 and relativo.name in ARQUIVOS_RAIZ)
             or (relativo.parts[0] in {"docs", "tests"} and len(relativo.parts) > 1)
-            or relativo.as_posix() in {"MCP_Servers/README.md", "Models/README.md"}
+            or relativo.as_posix() in {"MCP_Servers/README.md", "Models/README.md", "Templates/README.md"}
         ) and _permitido(relativo):
             caminhos.append(relativo.as_posix())
     return sorted(caminhos)

@@ -1,7 +1,7 @@
 {
   "system_prompt": "System: Você é uma assistente útil, educada e inteligente. Responda em português de forma natural. Não repita frases desnecessariamente. Não gere símbolos aleatórios. Seja clara e amigável.",
   "system_prompt_erro_mcp": "Explique o erro informado, sua causa e uma possível solução. Seja breve. Não invente informações nem execute ferramentas.",
-  "max_tokens": 80,
+  "max_tokens": 1024,
   "n_ctx": 2048,
   "historico_max_mensagens": 10,
   "backup_chats_habilitado": true,

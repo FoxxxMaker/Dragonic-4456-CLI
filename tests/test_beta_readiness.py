@@ -75,7 +75,7 @@ class ChatTemplateTests(unittest.TestCase):
             def __init__(self):
                 self.mensagens = []
 
-            def tokenize(self, texto, add_bos=False):
+            def tokenize(self, texto, add_bos=False, special=False):
                 return list(texto)
 
             def create_chat_completion(self, **kwargs):
