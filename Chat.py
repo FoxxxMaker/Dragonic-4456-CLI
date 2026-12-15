@@ -150,6 +150,35 @@ def _gerar_chat(modelo, mensagens):
         raise RuntimeError("O backend retornou uma resposta de chat inválida.") from erro
 
 
+def _gerar_chat_com_ferramentas(modelo, mensagens, habilitado):
+    """Tenta Function Calling nativo; versões/formatos incompatíveis usam chat comum."""
+    if not habilitado:
+        return _gerar_chat(modelo, mensagens), None
+    ferramentas = [{"type": "function", "function": {
+        "name": item["name"], "description": item["description"], "parameters": item["inputSchema"]
+    }} for item in MCP.listar_ferramentas()]
+    try:
+        resposta = modelo.create_chat_completion(
+            messages=mensagens, tools=ferramentas, tool_choice="auto",
+            max_tokens=config["max_tokens"], temperature=config["temperature"], stop=config["stop"],
+        )
+        mensagem = resposta["choices"][0]["message"]
+        chamadas = mensagem.get("tool_calls") or []
+        if chamadas:
+            funcao = chamadas[0].get("function", {})
+            try:
+                argumentos = json.loads(funcao.get("arguments", "{}"))
+            except (json.JSONDecodeError, TypeError):
+                argumentos = None
+            return mensagem.get("content") or "", (funcao.get("name"), argumentos)
+        conteudo = mensagem.get("content", "")
+        if not isinstance(conteudo, str):
+            raise RuntimeError("O backend retornou uma resposta de chat inválida.")
+        return conteudo.strip(), None
+    except TypeError:
+        return _gerar_chat(modelo, mensagens), None
+
+
 def _template_gguf_disponivel(modelo):
     metadados = getattr(modelo, "metadata", {}) or {}
     return any(
@@ -249,8 +278,8 @@ def gerar_resposta(modelo, prompt, mcp_habilitado=True, historico=None, sistema=
 
 def gerar_resposta_chat(modelo, mensagens, mcp_habilitado=True, historico=None, sistema=None, pergunta=None):
     """Gera respostas estruturadas e mantém a integração com MCP local."""
-    texto = _gerar_chat(modelo, mensagens)
-    chamada = MCP.extrair_chamada(texto) if mcp_habilitado else None
+    texto, nativa = _gerar_chat_com_ferramentas(modelo, mensagens, mcp_habilitado)
+    chamada = nativa or (MCP.extrair_chamada(texto) if mcp_habilitado else None)
     if chamada is None:
         return texto
     nome, argumentos = chamada
@@ -310,6 +339,27 @@ def chat(
                     )
                 else:
                     saida("O MCP local está desativado nas configurações.")
+                continue
+
+            if pergunta.strip() == "/hora_atual" or pergunta.strip().startswith("/calcular"):
+                mcp_habilitado = config.get("mcp_local_habilitado", True)
+                if not mcp_habilitado:
+                    saida("O MCP local está desativado nas configurações.")
+                    continue
+                if pergunta.strip() == "/hora_atual":
+                    nome, argumentos = "hora_atual", {}
+                else:
+                    expressao = pergunta.strip()[len("/calcular"):].strip()
+                    if not expressao:
+                        saida("Uso: /calcular <expressão>")
+                        continue
+                    nome, argumentos = "calcular", {"expressao": expressao}
+                resultado = MCP.chamar_ferramenta(nome, argumentos)
+                texto_resposta = resultado["content"][0]["text"]
+                HISTORICO.adicionar_turno(historico_contexto, pergunta, texto_resposta)
+                HISTORICO.VerificadorLimiteTurnos(historico_contexto, limite_turnos)
+                HISTORICO.adicionar_turno(historico_backup, pergunta, texto_resposta)
+                saida(f"Model: {texto_resposta}")
                 continue
 
             mcp_habilitado = config.get("mcp_local_habilitado", True)

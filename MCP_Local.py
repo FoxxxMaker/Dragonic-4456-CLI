@@ -17,16 +17,17 @@ def listar_ferramentas():
     return [
         {
             "name": "hora_atual",
-            "description": "Informa a data e a hora locais.",
-            "inputSchema": {"type": "object", "properties": {}},
+            "description": "Retorna a data e a hora atuais no fuso horário local do computador. Não requer argumentos.",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         },
         {
             "name": "calcular",
-            "description": "Calcula uma expressão matemática simples.",
+            "description": "Avalia uma expressão aritmética simples com números, parênteses e +, -, *, /, ** ou %. Envie a expressão no campo expressao.",
             "inputSchema": {
                 "type": "object",
-                "properties": {"expressao": {"type": "string"}},
+                "properties": {"expressao": {"type": "string", "description": "Expressão matemática curta, por exemplo: (12 + 3) * 2"}},
                 "required": ["expressao"],
+                "additionalProperties": False,
             },
         },
     ]
@@ -69,6 +70,16 @@ def chamar_ferramenta(nome, argumentos):
     """Executa uma ferramenta e devolve uma resposta inspirada em tools/call."""
     LOG.info("Executando ferramenta MCP: %s", nome)
     try:
+        if not isinstance(argumentos, dict):
+            raise ValueError("Os argumentos precisam ser um objeto JSON.")
+        esquemas = {item["name"]: item["inputSchema"] for item in listar_ferramentas()}
+        if nome not in esquemas:
+            raise ValueError("Ferramenta MCP desconhecida.")
+        esquema = esquemas[nome]
+        faltantes = set(esquema.get("required", ())) - argumentos.keys()
+        extras = argumentos.keys() - esquema["properties"].keys()
+        if faltantes or extras:
+            raise ValueError("Argumentos inválidos ou obrigatórios ausentes.")
         if nome == "hora_atual":
             texto = datetime.now().strftime("Data e hora local: %d/%m/%Y %H:%M:%S")
         elif nome == "calcular":
@@ -78,7 +89,10 @@ def chamar_ferramenta(nome, argumentos):
         LOG.info("Ferramenta MCP concluída: %s", nome)
         return {"content": [{"type": "text", "text": texto}], "isError": False}
     except (KeyError, TypeError, SyntaxError, ValueError, ZeroDivisionError, OverflowError) as erro:
-        LOG.exception("Falha na ferramenta MCP: %s", nome)
+        try:
+            raise RuntimeError(type(erro).__name__) from None
+        except RuntimeError:
+            LOG.exception("Falha na ferramenta MCP: %s", nome)
         return {"content": [{"type": "text", "text": f"Erro MCP: {erro}"}], "isError": True}
     except Exception:
         LOG.exception("Falha inesperada na ferramenta MCP: %s", nome)
@@ -86,14 +100,19 @@ def chamar_ferramenta(nome, argumentos):
 
 
 def extrair_chamada(texto):
-    """Lê uma chamada emitida pelo modelo no formato <mcp>{...}</mcp>."""
-    encontrado = PADRAO_CHAMADA.search(texto)
-    if not encontrado:
+    """Lê uma chamada MCP delimitada ou um objeto JSON puro."""
+    if not isinstance(texto, str):
         return None
+    encontrado = PADRAO_CHAMADA.search(texto)
     try:
-        chamada = json.loads(encontrado.group(1))
-        return chamada["name"], chamada.get("arguments", {})
-    except (json.JSONDecodeError, KeyError, TypeError):
+        chamada = json.loads(encontrado.group(1) if encontrado else texto.strip())
+        if not isinstance(chamada, dict) or not isinstance(chamada.get("name"), str):
+            return None
+        argumentos = chamada.get("arguments", {})
+        if not isinstance(argumentos, dict):
+            return None
+        return chamada["name"], argumentos
+    except (json.JSONDecodeError, TypeError):
         return None
 
 
