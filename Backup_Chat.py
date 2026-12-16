@@ -1,4 +1,4 @@
-"""Backup local e legível das conversas do Dragonic."""
+"""Local, readable backup of Dragonic conversations."""
 
 import json
 from datetime import datetime
@@ -9,7 +9,7 @@ RAIZ_PROJETO = Path(__file__).resolve().parent
 
 
 def resolver_diretorio_backup(diretorio):
-    """Resolve um diretório relativo a partir da pasta do projeto."""
+    """Resolve a relative directory from the project folder."""
     caminho = Path(diretorio)
     if not caminho.is_absolute():
         caminho = RAIZ_PROJETO / caminho
@@ -17,7 +17,7 @@ def resolver_diretorio_backup(diretorio):
 
 
 def salvar_backup(historico, system_prompt, diretorio="backups_chats", momento=None):
-    """Salva uma sessão completa em JSON e retorna o caminho criado."""
+    """Save a complete session as JSON and return its path."""
     if not historico:
         return None
 
@@ -44,7 +44,7 @@ def salvar_backup(historico, system_prompt, diretorio="backups_chats", momento=N
 
 
 def listar_backups(diretorio="backups_chats"):
-    """Lista os backups mais recentes primeiro."""
+    """List the newest backups first."""
     pasta_backup = resolver_diretorio_backup(diretorio)
     if not pasta_backup.exists():
         return []
@@ -52,11 +52,11 @@ def listar_backups(diretorio="backups_chats"):
 
 
 def carregar_backup(caminho):
-    """Lê e valida o formato de um backup salvo pelo Dragonic."""
+    """Read and validate a Dragonic backup."""
     with Path(caminho).open("r", encoding="utf-8") as arquivo:
         backup = json.load(arquivo)
     if not isinstance(backup, dict) or backup.get("formato") != "dragonic-chat-backup-v1":
-        raise ValueError("O arquivo não é um backup válido do Dragonic.")
+        raise ValueError("The file is not a valid Dragonic backup.")
     mensagens = backup.get("mensagens")
     if not isinstance(mensagens, list) or any(
         not isinstance(item, dict)
@@ -64,5 +64,5 @@ def carregar_backup(caminho):
         or not isinstance(item.get("conteudo"), str)
         for item in mensagens
     ):
-        raise ValueError("O backup contém mensagens inválidas.")
+        raise ValueError("The backup contains invalid messages.")
     return backup

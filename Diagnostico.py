@@ -1,4 +1,4 @@
-"""Gera um diagnóstico local exportável, sem dados de conversa ou telemetria."""
+"""Generate an exportable local diagnostic report without conversation data or telemetry."""
 
 import argparse
 import importlib.metadata
@@ -145,7 +145,7 @@ def _nome_processador():
                         return nome
         except OSError:
             pass
-    return platform.processor() or platform.machine() or "desconhecido"
+    return platform.processor() or platform.machine() or "unknown"
 
 
 def gerar_relatorio():
@@ -153,16 +153,16 @@ def gerar_relatorio():
     fonte_gpu = "nvidia-smi"
     if not gpu:
         gpu = _gpu_sistema()
-        fonte_gpu = "detecção do sistema operacional" if gpu else "não detectada"
+        fonte_gpu = "operating system detection" if gpu else "not detected"
     backend = "CPU"
     versao_llama = _versoes_dependencias()["llama_cpp_python"]
     if versao_llama:
         try:
             from llama_cpp import llama_supports_gpu_offload
 
-            backend = "GPU habilitada" if llama_supports_gpu_offload() else "CPU"
+            backend = "GPU enabled" if llama_supports_gpu_offload() else "CPU"
         except (ImportError, OSError, RuntimeError):
-            backend = "llama-cpp-python indisponível"
+            backend = "llama-cpp-python unavailable"
     return {
         "sistema_operacional": {
             "sistema": platform.system(),
@@ -183,13 +183,13 @@ def gerar_relatorio():
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", "-o", type=Path, help="Grava o relatório JSON no arquivo indicado.")
+    parser.add_argument("--output", "-o", type=Path, help="Write the JSON report to the specified file.")
     args = parser.parse_args(argv)
     conteudo = json.dumps(gerar_relatorio(), ensure_ascii=False, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(conteudo, encoding="utf-8")
-        print(f"Diagnóstico salvo em: {args.output}")
+        print(f"Diagnostic report saved to: {args.output}")
     else:
         sys.stdout.write(conteudo)
 

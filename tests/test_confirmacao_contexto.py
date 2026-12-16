@@ -20,14 +20,20 @@ class ConfirmacaoTests(unittest.TestCase):
                  patch('llama_cpp.Llama') as llama:
                 self.assertIsNone(CM.carregar_modelo('modelo'))
                 llama.assert_not_called()
-                entrada.assert_called_once_with('Recursos possivelmente insuficientes. Deseja continuar? [s/N]:')
+                entrada.assert_called_once_with('Resources may be insufficient. Continue? [y/N]:')
 
     def test_confirmacao_carrega_com_parametros_originais(self):
         with patch.object(CM, 'verificar_recursos', return_value=True), \
-             patch('builtins.input', return_value=' S '), \
+             patch('builtins.input', return_value=' Y '), \
              patch('llama_cpp.Llama') as llama, patch.object(CM, 'configurar_template'):
             self.assertIs(CM.carregar_modelo('modelo', 4096), llama.return_value)
         llama.assert_called_once_with(model_path='modelo', n_ctx=4096, n_gpu_layers=0, verbose=False)
+
+    def test_legacy_portuguese_confirmation(self):
+        with patch.object(CM, 'verificar_recursos', return_value=True), \
+             patch('builtins.input', return_value=' S '), \
+             patch('llama_cpp.Llama') as llama, patch.object(CM, 'configurar_template'):
+            self.assertIs(CM.carregar_modelo('modelo'), llama.return_value)
 
     def test_sem_alerta_nao_pergunta(self):
         with patch.object(CM, 'verificar_recursos', return_value=False), \
@@ -111,7 +117,7 @@ class ContextoFerramentasTests(unittest.TestCase):
 
     def test_excesso_sem_historico_permite_nova_pergunta(self):
         saidas, backup, _ = self.executar_chat(['x' * 500, 'oi'])
-        self.assertTrue(any('janela de contexto' in s for s in saidas))
+        self.assertTrue(any('context window' in s for s in saidas))
         self.assertEqual(len(self.modelo.chamadas), 1)
         self.assertEqual(self.modelo.chamadas[0]['messages'][-1]['content'], 'oi')
         self.assertEqual(backup[:4], self.historico)

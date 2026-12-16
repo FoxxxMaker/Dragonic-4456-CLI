@@ -1,9 +1,9 @@
 #requires -Version 5.1
 <#
-Fluxo candidato de instalacao no Windows x64 usando wheels precompilados.
-Este script nao declara compatibilidade ate passar por smoke test em Windows limpo.
-Evita que o pip tente compilar llama-cpp-python com CMake/MSVC.
-Uso: powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
+Experimental Windows x64 installation using prebuilt wheels.
+This script does not claim compatibility until it passes a clean Windows smoke test.
+Prevents pip from attempting to build llama-cpp-python with CMake/MSVC.
+Usage: powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
 #>
 [CmdletBinding()]
 param(
@@ -30,7 +30,7 @@ if ($Backend -eq 'Auto') {
     else {
         $backendEfetivo = 'CPU'
     }
-    Write-Host "Backend detectado automaticamente: $backendEfetivo"
+    Write-Host "Automatically detected backend: $backendEfetivo"
 }
 
 $wheelIndex = if ($backendEfetivo -eq 'Vulkan') {
@@ -42,10 +42,10 @@ elseif ($backendEfetivo -eq 'CUDA') {
 else {
     'https://abetlen.github.io/llama-cpp-python/whl/cpu'
 }
-$checkPython = "import sys, struct; print('Python:', sys.version.split()[0], 'arquitetura:', struct.calcsize('P') * 8, 'bits'); sys.exit(0 if (3, 12) <= sys.version_info[:2] <= (3, 13) and struct.calcsize('P') == 8 else 1)"
+$checkPython = "import sys, struct; print('Python:', sys.version.split()[0], 'architecture:', struct.calcsize('P') * 8, 'bits'); sys.exit(0 if (3, 12) <= sys.version_info[:2] <= (3, 13) and struct.calcsize('P') == 8 else 1)"
 
 if ($env:OS -ne 'Windows_NT') {
-    throw 'Este instalador foi feito para Windows. Consulte o README para Linux.'
+    throw 'This installer is for Windows. See the README for Linux.'
 }
 
 if (-not (Test-Path $venvPython)) {
@@ -58,7 +58,7 @@ if (-not (Test-Path $venvPython)) {
             & $pythonCommand @pythonArgs -c $checkPython
         }
         if ($LASTEXITCODE -ne 0) {
-            throw 'Python 3.12 ou 3.13 x64 não encontrado pelo launcher py. Instale uma dessas versões.'
+            throw 'The py launcher could not find Python 3.12 or 3.13 x64. Install one of these versions.'
         }
     }
     elseif (Get-Command 'python' -ErrorAction SilentlyContinue) {
@@ -66,56 +66,56 @@ if (-not (Test-Path $venvPython)) {
         $pythonArgs = @()
     }
     else {
-        throw 'Python nao encontrado. Instale Python 3.12 x64 e habilite o comando py ou python.'
+        throw 'Python not found. Install Python 3.12 x64 and enable the py or python command.'
     }
 
     & $pythonCommand @pythonArgs -c $checkPython
     if ($LASTEXITCODE -ne 0) {
-        throw 'Use Python 3.12 ou 3.13 de 64 bits (recomendado: Python 3.12 x64).'
+        throw 'Use 64-bit Python 3.12 or 3.13 (recommended: Python 3.12 x64).'
     }
 
-    Write-Host 'Criando ambiente virtual em .venv ...'
+    Write-Host 'Creating virtual environment in .venv ...'
     & $pythonCommand @pythonArgs -m venv $venvDir
     if ($LASTEXITCODE -ne 0) {
-        throw 'Falha ao criar .venv. Verifique se o modulo venv esta disponivel.'
+        throw 'Failed to create .venv. Check that the venv module is available.'
     }
 }
 
 & $venvPython -c $checkPython
 if ($LASTEXITCODE -ne 0) {
-    throw 'O ambiente .venv existente usa Python incompatível. Remova .venv e execute este script novamente.'
+    throw 'The existing .venv uses an incompatible Python version. Remove .venv and run this script again.'
 }
 
 if ($backendEfetivo -eq 'CUDA') {
     & $venvPython -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)"
     if ($LASTEXITCODE -ne 0) {
-        throw 'Com numpy 2.5.5 e os wheels CUDA disponíveis, use Python 3.12.'
+        throw 'With numpy 2.5.5 and the available CUDA wheels, use Python 3.12.'
     }
 }
 
-Write-Host 'Atualizando pip ...'
+Write-Host 'Updating pip ...'
 & $venvPython -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) {
-    throw 'Falha ao atualizar pip. Verifique a conexao com a internet.'
+    throw 'Failed to update pip. Check the internet connection.'
 }
 
-Write-Host "Instalando wheels $backendEfetivo (sem compilar C/C++) ..."
+Write-Host "Installing $backendEfetivo wheels (without compiling C/C++) ..."
 & $venvPython -m pip install --only-binary=:all: --force-reinstall --extra-index-url $wheelIndex -r $requirements
 if ($LASTEXITCODE -ne 0) {
-    throw "Nenhum wheel $backendEfetivo compativel ou download falhou. Verifique Python x64, rede e acesso ao indice oficial. O script nao compila C++."
+    throw "No compatible $backendEfetivo wheel found or download failed. Check Python x64, network, and access to the official index. This script does not compile C++."
 }
 
-Write-Host 'Verificando dependencias e carregamento da biblioteca nativa ...'
+Write-Host 'Checking dependencies and native library loading ...'
 & $venvPython -m pip check
 if ($LASTEXITCODE -ne 0) {
-    throw 'Dependencias inconsistentes no ambiente virtual.'
+    throw 'Inconsistent dependencies in the virtual environment.'
 }
 
 & $venvPython -c "import sys; from llama_cpp import Llama, llama_supports_gpu_offload; import colorama; gpu = llama_supports_gpu_offload(); print('GPU offload:', gpu); sys.exit(0 if sys.argv[1] == 'CPU' or gpu else 1)" $backendEfetivo
 if ($LASTEXITCODE -ne 0) {
-    throw 'A importacao falhou. Verifique DLLs/Visual C++ Redistributable do Windows; nenhuma compilacao foi realizada.'
+    throw 'Import failed. Check Windows DLLs and the Visual C++ Redistributable; no compilation was performed.'
 }
 
 Write-Host ''
-Write-Host 'Instalacao concluida! Para iniciar:'
+Write-Host 'Installation complete! To start:'
 Write-Host '  .\.venv\Scripts\python.exe Main.py'

@@ -73,7 +73,7 @@ class BackupChatTests(unittest.TestCase):
 
         self.assertEqual(len(arquivos), 1)
         self.assertEqual(len(conteudo["mensagens"]), 4)
-        self.assertIn("Backup salvo em:", "\n".join(saidas))
+        self.assertIn("Backup saved to:", "\n".join(saidas))
 
     def test_listar_e_carregar_backup(self):
         with tempfile.TemporaryDirectory() as diretorio_temporario:
@@ -112,8 +112,8 @@ class BackupChatTests(unittest.TestCase):
 
         self.assertIn("prompt antigo", prompts[0])
         self.assertIn("mensagem antiga", prompts[0])
-        self.assertIn("CHAT RETOMADO", "\n".join(saidas))
-        self.assertIn("Você: mensagem antiga", "\n".join(saidas))
+        self.assertIn("RESUMED CHAT", "\n".join(saidas))
+        self.assertIn("You: mensagem antiga", "\n".join(saidas))
 
 
 class BenchmarkTests(unittest.TestCase):
@@ -149,7 +149,7 @@ class McpLocalTests(unittest.TestCase):
         resultado = MCP_Local.chamar_ferramenta("calcular", {"expressao": "2 * (3 + 4)"})
 
         self.assertFalse(resultado["isError"])
-        self.assertEqual(resultado["content"][0]["text"], "Resultado: 14")
+        self.assertEqual(resultado["content"][0]["text"], "Result: 14")
 
     def test_chat_mostra_nome_gguf_e_usa_resultado_mcp(self):
         configuracao_original = Chat.config
@@ -188,11 +188,11 @@ class InterfaceCliTests(unittest.TestCase):
 
         self.assertEqual(escolha, "2")
         tela = "\n".join(saidas)
-        self.assertIn("DRAGONIC 4456 // CONSOLE DE CONTROLE", tela)
-        self.assertIn("[1] Inicializar chat local", tela)
-        self.assertIn("[3] Visualizar ou continuar chats salvos", tela)
-        self.assertIn("[4] MCP local e integrações", tela)
-        self.assertIn("[5] Desligar Dragonic", tela)
+        self.assertIn("DRAGONIC 4456 // CONTROL CONSOLE", tela)
+        self.assertIn("[1] Start local chat", tela)
+        self.assertIn("[3] View or resume saved chats", tela)
+        self.assertIn("[4] Local MCP and integrations", tela)
+        self.assertIn("[5] Shut down Dragonic", tela)
 
     def test_configuracao_exibe_controle_de_camadas_gpu(self):
         saidas = []
@@ -206,7 +206,7 @@ class InterfaceCliTests(unittest.TestCase):
             "n_gpu_layers": -1,
         }, saida=saidas.append)
 
-        self.assertIn("[10] Camadas na GPU (Vulkan/CUDA): -1", "\n".join(saidas))
+        self.assertIn("[10] GPU layers (Vulkan/CUDA): -1", "\n".join(saidas))
 
 
 if __name__ == "__main__":

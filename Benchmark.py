@@ -1,4 +1,4 @@
-"""Benchmark curto para verificar a geração do modelo carregado."""
+"""Short benchmark to verify generation with the loaded model."""
 
 import logging
 from time import perf_counter
@@ -6,17 +6,17 @@ from time import perf_counter
 
 LOG = logging.getLogger("dragonic.benchmark")
 LOG.addHandler(logging.NullHandler())
-PROMPT_BENCHMARK = "Responda somente: benchmark concluído."
+PROMPT_BENCHMARK = "Reply only: benchmark complete."
 
 
 def executar(modelo, configuracao):
-    LOG.info("Iniciando benchmark")
+    LOG.info("Starting benchmark")
     try:
         resultado = _executar(modelo, configuracao)
     except Exception:
-        LOG.exception("Falha no benchmark")
+        LOG.exception("Benchmark failed")
         raise
-    LOG.info("Benchmark concluído; tokens=%s; duracao_segundos=%.2f; tokens_por_segundo=%.2f",
+    LOG.info("Benchmark complete; tokens=%s; duration_seconds=%.2f; tokens_per_second=%.2f",
              resultado["tokens"], resultado["duracao_segundos"], resultado["tokens_por_segundo"])
     return resultado
 

@@ -83,7 +83,7 @@ class ContextoEstruturadoTests(unittest.TestCase):
         with patch.object(Chat, "config", configuracao), \
              patch.object(Chat.MCP, "extrair_chamada", return_value=("calcular", {})), \
              patch.object(Chat.MCP, "chamar_ferramenta", return_value={"content": [{"text": "x" * 300}]}):
-            with self.assertRaisesRegex(ValueError, "janela de contexto"):
+            with self.assertRaisesRegex(ValueError, "context window"):
                 Chat.gerar_resposta_chat(modelo, [{"role": "user", "content": "oi"}])
         self.assertEqual(len(modelo.chamadas), 1)
 
@@ -97,8 +97,8 @@ class ContextoEstruturadoTests(unittest.TestCase):
         with patch.object(Chat, "config", configuracao), \
              patch.object(Chat.MCP, "extrair_chamada", return_value=("calcular", {})), \
              patch.object(Chat.MCP, "chamar_ferramenta", return_value={"content": [{"text": "x" * 300}]}):
-            with self.assertRaisesRegex(ValueError, "janela de contexto"):
-                Chat.gerar_resposta(modelo, "Usuário: oi\nAssistente:")
+            with self.assertRaisesRegex(ValueError, "context window"):
+                Chat.gerar_resposta(modelo, "User: oi\nAssistant:")
         self.assertEqual(len(chamadas), 1)
 
     def test_stop_personalizado_chega_ao_backend(self):
@@ -114,7 +114,7 @@ class PacoteEDiagnosticoTests(unittest.TestCase):
         resultado = subprocess.run(["bash", str(instalador), "--backend", "cuda", "--cuda-version", "cu126"],
                                    capture_output=True, text=True)
         self.assertEqual(resultado.returncode, 2)
-        self.assertIn("Versão CUDA inválida", resultado.stderr)
+        self.assertIn("Invalid CUDA version", resultado.stderr)
 
     def test_zip_contem_pasta_models_sem_gguf(self):
         with tempfile.TemporaryDirectory() as pasta:

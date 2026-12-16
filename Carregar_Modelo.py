@@ -7,7 +7,7 @@ TEMPLATES = Path(__file__).resolve().parent / "Templates"
 
 
 def detectar_nvidia(executar=subprocess.run):
-    """Retorna a GPU NVIDIA detectada pelo driver, ou None quando não houver uma."""
+    """Return the NVIDIA GPU detected by the driver, or None if unavailable."""
     try:
         resultado = executar(
             ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
@@ -23,7 +23,7 @@ def detectar_nvidia(executar=subprocess.run):
 
 
 def gpu_disponivel():
-    """Informa se o wheel atual do llama.cpp foi compilado com offload de GPU."""
+    """Report whether the current llama.cpp wheel was built with GPU offloading."""
     try:
         from llama_cpp import llama_supports_gpu_offload
     except ImportError:
@@ -60,32 +60,32 @@ def configurar_template(modelo, caminho):
             return
         template = externo.read_text(encoding="utf-8-sig")
         if not template.strip():
-            raise ValueError(f"Chat template vazio: {externo.name}")
+            raise ValueError(f"Empty chat template: {externo.name}")
     try:
         formatador = criar_formatador(modelo, template)
     except Exception as erro:
-        raise ValueError(f"Chat template inválido: {erro}") from erro
+        raise ValueError(f"Invalid chat template: {erro}") from erro
     modelo.chat_handler = formatador.to_chat_handler()
     modelo._dragonic_formatador = formatador
 
 
 def carregar_modelo(caminho, n_ctx=2048, n_gpu_layers=0):
-    # Importa a dependência nativa apenas quando um modelo for realmente usado.
-    # Assim, funções de seleção e testes não precisam inicializar llama.cpp.
+    # Import the native dependency only when a model is actually used.
+    # This lets selection functions and tests run without initializing llama.cpp.
     from llama_cpp import Llama
 
     if n_gpu_layers and not gpu_disponivel():
         raise RuntimeError(
-            "A aceleração GPU foi selecionada, mas o llama-cpp-python atual é CPU. "
-            "Execute install_windows.ps1 -Backend Vulkan ou -Backend CUDA."
+            "GPU acceleration was selected, but the current llama-cpp-python build is CPU-only. "
+            "Run install_windows.ps1 -Backend Vulkan or -Backend CUDA."
         )
 
     if verificar_recursos(caminho, n_ctx, n_gpu_layers):
         try:
-            resposta = input("Recursos possivelmente insuficientes. Deseja continuar? [s/N]:")
+            resposta = input("Resources may be insufficient. Continue? [y/N]:")
         except (EOFError, KeyboardInterrupt):
             return None
-        if resposta.strip().lower() != "s":
+        if resposta.strip().lower() not in ("y", "s"):
             return None
     llm = Llama(
         model_path=str(caminho),

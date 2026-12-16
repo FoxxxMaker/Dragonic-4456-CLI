@@ -1,4 +1,4 @@
-"""Cadastro local de servidores MCP externos por stdio."""
+"""Local registry of external stdio MCP servers."""
 
 import json
 from pathlib import Path
@@ -32,10 +32,10 @@ def salvar_servidores(servidores):
 def adicionar_servidor(nome, comando, argumentos):
     nome, comando = nome.strip(), comando.strip()
     if not nome or not comando:
-        raise ValueError("Nome e comando são obrigatórios.")
+        raise ValueError("Name and command are required.")
     servidores = listar_servidores()
     if any(servidor["nome"].lower() == nome.lower() for servidor in servidores):
-        raise ValueError("Já existe uma integração com esse nome.")
+        raise ValueError("An integration with this name already exists.")
     servidores.append({"nome": nome, "comando": comando, "argumentos": argumentos, "habilitado": True})
     salvar_servidores(servidores)
 
@@ -44,5 +44,5 @@ def remover_servidor(nome):
     servidores = listar_servidores()
     restantes = [servidor for servidor in servidores if servidor["nome"].lower() != nome.lower()]
     if len(restantes) == len(servidores):
-        raise ValueError("Integração não encontrada.")
+        raise ValueError("Integration not found.")
     salvar_servidores(restantes)

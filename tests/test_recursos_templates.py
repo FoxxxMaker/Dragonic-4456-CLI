@@ -86,7 +86,7 @@ class TemplatesTests(unittest.TestCase):
         modelo.create_chat_completion = Mock()
         CM.configurar_template(modelo, 'modelo.gguf')
         with patch.object(Chat, 'config', {**Chat.PADROES_CONFIG, 'n_ctx': 128, 'max_tokens': 80}):
-            with self.assertRaisesRegex(ValueError, 'ferramentas MCP'):
+            with self.assertRaisesRegex(ValueError, 'MCP tools'):
                 Chat._gerar_chat_com_ferramentas(modelo, [{'role': 'user', 'content': 'oi'}], True)
         modelo.create_chat_completion.assert_not_called()
 
@@ -100,7 +100,7 @@ class TemplatesTests(unittest.TestCase):
     def test_erro_de_renderizacao_e_reportado(self):
         modelo = Modelo({'tokenizer.chat_template': '{{ ausente.content }}'})
         CM.configurar_template(modelo, 'modelo.gguf')
-        with self.assertRaisesRegex(ValueError, 'contabilizar'):
+        with self.assertRaisesRegex(ValueError, 'count tokens'):
             Chat._contar_tokens_mensagens(modelo, [{'role': 'user', 'content': 'oi'}])
 
     def test_aviso_ocorre_antes_de_llama_e_erro_libera_modelo(self):
@@ -162,7 +162,7 @@ class RecursosTests(unittest.TestCase):
              patch.object(Diagnostico, '_gpu_nvidia', return_value=placas):
             CHK.verificar_recursos('modelo', 8192, -1, saidas.append)
         texto = '\n'.join(saidas)
-        for trecho in ('8192 tokens', 'excede a RAM', 'VRAM de uma GPU', 'sem garantia', 'cache KV'):
+        for trecho in ('8192 tokens', 'exceeds available RAM', "GPU's VRAM", 'not a guarantee', 'KV cache'):
             self.assertIn(trecho, texto)
 
     def test_recursos_desconhecidos_continuam_com_aviso(self):
@@ -172,8 +172,8 @@ class RecursosTests(unittest.TestCase):
              patch.object(Diagnostico, '_gpu_nvidia', return_value=[]), \
              patch.object(Diagnostico, '_gpu_sistema', return_value=[]):
             CHK.verificar_recursos('modelo', 2048, saida=saidas.append)
-        self.assertIn('RAM disponível não detectável', saidas[0])
-        self.assertIn('VRAM não detectável.', saidas)
+        self.assertIn('available RAM not detected', saidas[0])
+        self.assertIn('VRAM not detected.', saidas)
 
 
 if __name__ == '__main__':

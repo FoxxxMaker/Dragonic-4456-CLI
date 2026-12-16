@@ -18,7 +18,7 @@ class LoggingTests(unittest.TestCase):
             )
         self.assertEqual(resultado["tokens"], 3)
         self.assertIn("tokens=3", registros.output[-1])
-        self.assertIn("tokens_por_segundo=", registros.output[-1])
+        self.assertIn("tokens_per_second=", registros.output[-1])
 
     def test_benchmark_registra_falha_e_preserva_excecao(self):
         def modelo(**_):
@@ -36,8 +36,8 @@ class LoggingTests(unittest.TestCase):
         self.assertFalse(sucesso["isError"])
         self.assertTrue(falha["isError"])
         texto = "\n".join(registros.output)
-        self.assertIn("Ferramenta MCP concluída: calcular", texto)
-        self.assertIn("Falha na ferramenta MCP: calcular", texto)
+        self.assertIn("MCP tool completed: calcular", texto)
+        self.assertIn("MCP tool failed: calcular", texto)
         self.assertIn("Traceback", texto)
         self.assertNotIn("12345+67890", texto)
 
@@ -46,7 +46,7 @@ class LoggingTests(unittest.TestCase):
             with self.assertLogs("dragonic.mcp", level="ERROR") as registros:
                 with self.assertRaises(RuntimeError):
                     MCP_Local.chamar_ferramenta("calcular", {"expressao": "1+1"})
-        self.assertIn("Falha inesperada", registros.output[0])
+        self.assertIn("Unexpected MCP tool failure", registros.output[0])
 
     def test_importacao_falha_registra_inicio_erro_e_encerramento(self):
         main = Path(__file__).resolve().parents[1] / "Main.py"
@@ -69,7 +69,7 @@ runpy.run_path(sys.argv[1], run_name='__main__')
                                        capture_output=True, text=True)
             texto = (Path(pasta) / "logs" / "dragonic.log").read_text(encoding="utf-8")
         self.assertNotEqual(resultado.returncode, 0)
-        self.assertIn("Inicializando Dragonic", texto)
-        self.assertIn("Falha ao importar dependências", texto)
+        self.assertIn("Starting Dragonic", texto)
+        self.assertIn("Failed to import Dragonic dependencies", texto)
         self.assertIn("ImportError", texto)
-        self.assertIn("Dragonic encerrado", texto)
+        self.assertIn("Dragonic shut down", texto)

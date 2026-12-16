@@ -1,4 +1,4 @@
-"""Núcleo MCP local inicial: ferramentas seguras para o chat."""
+"""Initial local MCP core: safe tools for chat."""
 
 import ast
 import json
@@ -13,20 +13,20 @@ LOG.addHandler(logging.NullHandler())
 
 
 def listar_ferramentas():
-    """Expõe uma lista no formato de ferramentas MCP para futuras integrações."""
+    """Expose a list in MCP tool format for future integrations."""
     return [
         {
-            "name": "hora_atual",
-            "description": "Retorna a data e a hora atuais no fuso horário local do computador. Não requer argumentos.",
+            "name": "current_time",
+            "description": "Return the current date and time in the computer's local time zone. No arguments required.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         },
         {
-            "name": "calcular",
-            "description": "Avalia uma expressão aritmética simples com números, parênteses e +, -, *, /, ** ou %. Envie a expressão no campo expressao.",
+            "name": "calculate",
+            "description": "Evaluate a simple arithmetic expression with numbers, parentheses, and +, -, *, /, ** or %. Provide the expression in the expression field.",
             "inputSchema": {
                 "type": "object",
-                "properties": {"expressao": {"type": "string", "description": "Expressão matemática curta, por exemplo: (12 + 3) * 2"}},
-                "required": ["expressao"],
+                "properties": {"expression": {"type": "string", "description": "Short mathematical expression, for example: (12 + 3) * 2"}},
+                "required": ["expression"],
                 "additionalProperties": False,
             },
         },
@@ -35,7 +35,7 @@ def listar_ferramentas():
 
 def _calcular(expressao):
     if not isinstance(expressao, str) or not expressao.strip() or len(expressao) > 200:
-        raise ValueError("A expressão precisa ser um texto curto.")
+        raise ValueError("The expression must be a short string.")
     arvore = ast.parse(expressao, mode="eval")
 
     def avaliar(no):
@@ -56,51 +56,56 @@ def _calcular(expressao):
             }
             esquerda, direita = avaliar(no.left), avaliar(no.right)
             if isinstance(no.op, ast.Pow) and abs(direita) > 100:
-                raise ValueError("O expoente máximo permitido é 100.")
+                raise ValueError("The maximum allowed exponent is 100.")
             resultado = operadores[type(no.op)](esquerda, direita)
             if isinstance(resultado, (int, float)) and abs(resultado) > 1e100:
-                raise ValueError("O resultado excede o limite permitido.")
+                raise ValueError("The result exceeds the allowed limit.")
             return resultado
-        raise ValueError("A expressão aceita apenas números e operações matemáticas básicas.")
+        raise ValueError("The expression accepts only numbers and basic mathematical operations.")
 
     return avaliar(arvore)
 
 
 def chamar_ferramenta(nome, argumentos):
-    """Executa uma ferramenta e devolve uma resposta inspirada em tools/call."""
-    LOG.info("Executando ferramenta MCP: %s", nome)
+    """Execute a tool and return a response inspired by tools/call."""
+    LOG.info("Executing MCP tool: %s", nome)
     try:
         if not isinstance(argumentos, dict):
-            raise ValueError("Os argumentos precisam ser um objeto JSON.")
+            raise ValueError("Arguments must be a JSON object.")
+        # Keep accepting existing Portuguese tool calls without changing their callers.
+        nome_efetivo = {"hora_atual": "current_time", "calcular": "calculate"}.get(nome, nome)
+        if nome == "calcular" and "expressao" in argumentos and "expression" not in argumentos:
+            argumentos = {**argumentos}
+            argumentos["expression"] = argumentos.pop("expressao")
         esquemas = {item["name"]: item["inputSchema"] for item in listar_ferramentas()}
-        if nome not in esquemas:
-            raise ValueError("Ferramenta MCP desconhecida.")
-        esquema = esquemas[nome]
+        if nome_efetivo not in esquemas:
+            raise ValueError("Unknown MCP tool.")
+        esquema = esquemas[nome_efetivo]
         faltantes = set(esquema.get("required", ())) - argumentos.keys()
         extras = argumentos.keys() - esquema["properties"].keys()
         if faltantes or extras:
-            raise ValueError("Argumentos inválidos ou obrigatórios ausentes.")
-        if nome == "hora_atual":
-            texto = datetime.now().strftime("Data e hora local: %d/%m/%Y %H:%M:%S")
-        elif nome == "calcular":
-            texto = f"Resultado: {_calcular(argumentos['expressao'])}"
+            raise ValueError("Invalid or missing required arguments.")
+        if nome_efetivo == "current_time":
+            texto = datetime.now().strftime("Local date and time: %d/%m/%Y %H:%M:%S")
+        elif nome_efetivo == "calculate":
+            texto = f"Result: {_calcular(argumentos['expression'])}"
         else:
-            raise ValueError(f"Ferramenta MCP desconhecida: {nome}")
-        LOG.info("Ferramenta MCP concluída: %s", nome)
+            raise ValueError(f"Unknown MCP tool: {nome}")
+        LOG.info("MCP tool completed: %s", nome)
         return {"content": [{"type": "text", "text": texto}], "isError": False}
     except (KeyError, TypeError, SyntaxError, ValueError, ZeroDivisionError, OverflowError) as erro:
         try:
             raise RuntimeError(type(erro).__name__) from None
         except RuntimeError:
-            LOG.exception("Falha na ferramenta MCP: %s", nome)
-        return {"content": [{"type": "text", "text": f"Erro MCP: {erro}"}], "isError": True}
+            LOG.exception("MCP tool failed: %s", nome)
+        return {"content": [{"type": "text", "text": f"MCP error: {erro}"}], "isError": True}
     except Exception:
-        LOG.exception("Falha inesperada na ferramenta MCP: %s", nome)
+        LOG.exception("Unexpected MCP tool failure: %s", nome)
         raise
 
 
 def extrair_chamada(texto):
-    """Lê uma chamada MCP delimitada ou um objeto JSON puro."""
+    """Read a delimited MCP call or a plain JSON object."""
     if not isinstance(texto, str):
         return None
     encontrado = PADRAO_CHAMADA.search(texto)
@@ -119,13 +124,13 @@ def extrair_chamada(texto):
 def instrucao_para_modelo():
     ferramentas = ", ".join(ferramenta["name"] for ferramenta in listar_ferramentas())
     return (
-        "\n\nFerramentas MCP locais disponíveis: " + ferramentas + ". "
-        "Quando precisar de uma, responda somente com "
-        '<mcp>{"name":"nome_da_ferramenta","arguments":{}}</mcp>. '
-        "Você receberá o resultado para então responder ao usuário."
+        "\n\nAvailable local MCP tools: " + ferramentas + ". "
+        "When you need one, respond only with "
+        '<mcp>{"name":"tool_name","arguments":{}}</mcp>. '
+        "You will receive the result and then respond to the user."
     )
 
 def Tratamento_Erros():
-    """Retorna instruções e exemplos para o modelo lidar com erros."""
+    """Return instructions and examples for the model to handle errors."""
 
     

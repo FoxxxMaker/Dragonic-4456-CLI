@@ -65,7 +65,7 @@ class ChatTemplateTests(unittest.TestCase):
         finally:
             Chat.config = original
         self.assertEqual(resultado, "Resultado 4")
-        self.assertIn("Resultado da ferramenta MCP calcular", modelo.chamadas[1][-1]["content"])
+        self.assertIn("Result of MCP tool calcular", modelo.chamadas[1][-1]["content"])
         self.assertEqual(modelo.chamadas[1][-1]["role"], "user")
 
     def test_chat_usa_template_metadado_e_persiste_resposta(self):
@@ -167,7 +167,7 @@ class InstaladorLinuxTests(unittest.TestCase):
             ["bash", str(instalador), "--backend", "other"], capture_output=True, text=True
         )
         self.assertEqual(resultado.returncode, 2)
-        self.assertIn("Backend inválido", resultado.stderr)
+        self.assertIn("Invalid backend", resultado.stderr)
 
 
 if __name__ == "__main__":

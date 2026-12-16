@@ -1,4 +1,4 @@
-"""Cria um ZIP reproduzível com fontes, documentação e testes do Dragonic."""
+"""Create a reproducible ZIP with Dragonic source, documentation, and tests."""
 
 import argparse
 import json
@@ -20,8 +20,8 @@ ARQUIVOS_RAIZ = {
     "install_linux.sh", "install_windows.ps1", "requirements.txt", "Comandos.json"
 }
 CONFIG_DISTRIBUICAO = {
-    "system_prompt": "System: Você é uma assistente útil, educada e inteligente. Responda em português de forma natural. Não repita frases desnecessariamente. Não gere símbolos aleatórios. Seja clara e amigável.",
-    "system_prompt_erro_mcp": "Explique o erro, sua causa e solução de forma objetiva.",
+    "system_prompt": "System: You are a helpful, polite, and intelligent assistant. Respond naturally in English. Do not repeat phrases unnecessarily. Do not generate random symbols. Be clear and friendly.",
+    "system_prompt_erro_mcp": "Explain the error, its cause, and a solution concisely.",
     "max_tokens": 80,
     "n_ctx": 2048,
     "historico_max_mensagens": 10,
@@ -83,7 +83,7 @@ def main():
     parser.add_argument("--output", default="dist/Dragonic-4456-CLI.zip")
     args = parser.parse_args()
     destino, arquivos = criar_pacote(args.output)
-    print(f"Pacote criado: {destino} ({len(arquivos)} arquivos)")
+    print(f"Package created: {destino} ({len(arquivos)} files)")
 
 
 if __name__ == "__main__":

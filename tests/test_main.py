@@ -38,8 +38,8 @@ class SelecaoDeModeloTests(unittest.TestCase):
         self.assertEqual(modelo.name, "segundo.gguf")
         self.assertIn("[1] - primeiro.gguf", mensagens)
         self.assertIn("[2] - segundo.gguf", mensagens)
-        self.assertIn("Digite apenas o número de um modelo listado.", mensagens)
-        self.assertIn("Escolha um número entre 1 e 2.", mensagens)
+        self.assertIn("Enter only the number of a listed model.", mensagens)
+        self.assertIn("Choose a number between 1 and 2.", mensagens)
 
     def test_carregar_modelo_sem_arquivos_retorna_none(self):
         with tempfile.TemporaryDirectory() as diretorio_temporario:
@@ -52,7 +52,7 @@ class SelecaoDeModeloTests(unittest.TestCase):
             )
 
         self.assertIsNone(modelo)
-        self.assertEqual(mensagens, ["Nenhum modelo .gguf foi encontrado na pasta Models."])
+        self.assertEqual(mensagens, ["No .gguf models were found in the Models folder."])
 
     def test_chat_carrega_configuracao_mesmo_fora_da_pasta_do_projeto(self):
         diretorio_original = Path.cwd()

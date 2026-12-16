@@ -20,8 +20,8 @@ with caminho_comandos.open(encoding="utf-8") as arquivo:
     comandos = json.load(arquivo)
 
 PADROES_CONFIG = {
-    "system_prompt": "System: Você é uma assistente útil, educada e inteligente.",
-    "system_prompt_erro_mcp": "Explique o erro em português, organizando a resposta em três linhas: Erro, Causa e Solução. Informe apenas a causa conhecida e apresente uma solução prática ao usuário. Se a causa exata for desconhecida, informe isso. Não invente informações, não utilize Markdown e não execute ferramentas. Utilize no máximo 40 palavras.",
+    "system_prompt": "System: You are a helpful, polite, and intelligent assistant.",
+    "system_prompt_erro_mcp": "Explain the error in English in three lines: Error, Cause, and Solution. State only the known cause and suggest a practical solution. If the exact cause is unknown, say so. Do not invent information, use Markdown, or execute tools. Use at most 40 words.",
     "max_tokens": 80,
     "n_ctx": 2048,
     "historico_max_mensagens": 10,
@@ -45,7 +45,7 @@ LIMITES_CONFIG = {
 
 
 def validar_configuracao(dados):
-    """Valida chaves conhecidas e substitui somente valores inválidos por padrões."""
+    """Validate known keys and replace only invalid values with defaults."""
     
     resultado = dict(PADROES_CONFIG)
     if not isinstance(dados, dict):
@@ -95,11 +95,11 @@ def validar_configuracao(dados):
         erros.append("stop")
         resultado["stop"] = PADROES_CONFIG["stop"][:]
     if erros:
-        LOG.warning("Configuração inválida nos campos: %s", ", ".join(sorted(set(erros))))
-        print("Configuração inválida nos campos " + ", ".join(sorted(set(erros))) + "; usando padrões nesses campos.")
+        LOG.warning("Invalid configuration fields: %s", ", ".join(sorted(set(erros))))
+        print("Invalid configuration fields: " + ", ".join(sorted(set(erros))) + "; using defaults for those fields.")
     if resultado["max_tokens"] >= resultado["n_ctx"]:
-        LOG.warning("max_tokens deve ser menor que n_ctx; usando o padrão")
-        print("Configuração inválida: max_tokens deve ser menor que n_ctx; usando o padrão de max_tokens.")
+        LOG.warning("max_tokens must be less than n_ctx; using the default")
+        print("Invalid configuration: max_tokens must be less than n_ctx; using the default max_tokens.")
         resultado["max_tokens"] = PADROES_CONFIG["max_tokens"]
     return resultado
 
@@ -109,10 +109,10 @@ def _carregar_configuracao():
         with CAMINHO_CONFIGURACAO.open("r", encoding="utf-8") as arquivo:
             dados = json.load(arquivo)
         if not isinstance(dados, dict):
-            raise ValueError("a raiz precisa ser um objeto JSON")
+            raise ValueError("the root must be a JSON object")
     except (OSError, json.JSONDecodeError, ValueError) as erro:
-        LOG.warning("Falha ao ler configuração; usando padrões: %s", erro)
-        print(f"Configuração inválida; usando padrões ({erro}).")
+        LOG.warning("Failed to read configuration; using defaults: %s", erro)
+        print(f"Invalid configuration; using defaults ({erro}).")
         dados = {}
     return validar_configuracao(dados)
 
@@ -131,11 +131,11 @@ def salvar_configuracao():
 def exibir_historico(historico, saida=print):
     if not historico:
         return
-    saida("\n=== CHAT RETOMADO: MENSAGENS ANTERIORES ===")
+    saida("\n=== RESUMED CHAT: PREVIOUS MESSAGES ===")
     for mensagem in historico:
-        papel = "Você" if mensagem.get("papel") == "usuario" else "Model"
+        papel = "You" if mensagem.get("papel") == "usuario" else "Model"
         saida(f"{papel}: {mensagem.get('conteudo', '')}")
-    saida("=== FIM DO HISTÓRICO ===\n")
+    saida("=== END OF HISTORY ===\n")
 
 
 def _gerar(modelo, prompt):
@@ -149,7 +149,7 @@ def _gerar(modelo, prompt):
     try:
         return resposta["choices"][0]["text"].strip()
     except (KeyError, IndexError, TypeError, AttributeError) as erro:
-        raise RuntimeError("O backend retornou uma resposta de texto inválida.") from erro
+        raise RuntimeError("The backend returned an invalid text response.") from erro
 
 def _gerar_chat(modelo, mensagens):
     resposta = modelo.create_chat_completion(
@@ -161,10 +161,10 @@ def _gerar_chat(modelo, mensagens):
     try:
         conteudo = resposta["choices"][0]["message"].get("content", "")
         if not isinstance(conteudo, str):
-            raise TypeError("conteúdo não textual")
+            raise TypeError("non-text content")
         return conteudo.strip()
     except (KeyError, IndexError, TypeError, AttributeError) as erro:
-        raise RuntimeError("O backend retornou uma resposta de chat inválida.") from erro
+        raise RuntimeError("The backend returned an invalid chat response.") from erro
 
 def _explicar_erro_mcp(modelo, erro):
     menssagens = [
@@ -184,7 +184,7 @@ def _explicar_erro_mcp(modelo, erro):
         if resposta and "<mcp" not in resposta.lower() and not resposta.startswith("{"):
             return resposta
     except Exception as e:
-        LOG.exception("Falha ao explicar erro MCP: %s", type(e).__name__)
+        LOG.exception("Failed to explain MCP error: %s", type(e).__name__)
     return erro
 
 
@@ -199,14 +199,14 @@ def _opcoes_ferramentas(habilitado):
 
 
 def _gerar_chat_com_ferramentas(modelo, mensagens, habilitado, opcoes=None):
-    """Tenta Function Calling nativo; versões/formatos incompatíveis usam chat comum."""
+    """Try native function calling; incompatible versions or formats use regular chat."""
     if not habilitado:
         return _gerar_chat(modelo, mensagens), None
     opcoes = _opcoes_ferramentas(habilitado) if opcoes is None else opcoes
     if _template_gguf_disponivel(modelo):
         total = _contar_tokens_mensagens(modelo, mensagens, **opcoes)
         if total > config["n_ctx"] - config["max_tokens"] - 8:
-            raise ValueError("As mensagens e ferramentas MCP excedem a janela de contexto configurada.")
+            raise ValueError("Messages and MCP tools exceed the configured context window.")
     try:
         resposta = modelo.create_chat_completion(
             messages=mensagens, **opcoes,
@@ -223,7 +223,7 @@ def _gerar_chat_com_ferramentas(modelo, mensagens, habilitado, opcoes=None):
             return mensagem.get("content") or "", (funcao.get("name"), argumentos)
         conteudo = mensagem.get("content", "")
         if not isinstance(conteudo, str):
-            raise RuntimeError("O backend retornou uma resposta de chat inválida.")
+            raise RuntimeError("The backend returned an invalid chat response.")
         return conteudo.strip(), None
     except TypeError:
         return _gerar_chat(modelo, mensagens), None
@@ -235,7 +235,7 @@ def _template_gguf_disponivel(modelo):
 
 
 def _contar_tokens(modelo, texto, special=False):
-    """Usa o tokenizador real do llama.cpp quando disponível; fallback estimado."""
+    """Use the actual llama.cpp tokenizer when available; otherwise estimate."""
     tokenizar = getattr(modelo, "tokenize", None)
     if callable(tokenizar):
         try:
@@ -248,7 +248,7 @@ def _contar_tokens(modelo, texto, special=False):
 
 
 def _contar_tokens_mensagens(modelo, mensagens, **kwargs):
-    """Usa o mesmo formatador e as mesmas opções de tokenização da inferência."""
+    """Use the same formatter and tokenization options as inference."""
     from Carregar_Modelo import criar_formatador, template_integrado
     from jinja2 import TemplateError
 
@@ -261,7 +261,7 @@ def _contar_tokens_mensagens(modelo, mensagens, **kwargs):
             return len(modelo.tokenize(formato.prompt.encode("utf-8"), add_bos=False, special=True))
         return _contar_tokens(modelo, formato.prompt, special=True)
     except (TypeError, ValueError, RuntimeError, TemplateError) as erro:
-        raise ValueError(f"Não foi possível contabilizar o chat template GGUF: {erro}") from erro
+        raise ValueError(f"Could not count tokens in the GGUF chat template: {erro}") from erro
 
 
 def _ajustar_contexto_chat(modelo, historico, sistema, pergunta, extras=(), opcoes=None):
@@ -271,14 +271,14 @@ def _ajustar_contexto_chat(modelo, historico, sistema, pergunta, extras=(), opco
         if _contar_tokens_mensagens(modelo, mensagens, **(opcoes or {})) <= limite:
             return mensagens
         if not historico:
-            raise ValueError("A instrução, a pergunta, as ferramentas ou o resultado MCP excedem a janela de contexto configurada.")
+            raise ValueError("The instruction, question, tools, or MCP result exceed the configured context window.")
         turno_completo = (len(historico) >= 2 and historico[0]["papel"] == "usuario"
                           and historico[1]["papel"] == "assistente")
         del historico[:2 if turno_completo else 1]
 
 
 def _reduzir_prompt(prompt, historico, system_prompt, pergunta, n_ctx, max_tokens, modelo=None, sufixo=""):
-    """Remove turnos antigos até o prompt caber na janela de contexto."""
+    """Remove old turns until the prompt fits the context window."""
     limite_tokens = max(1, int(n_ctx) - int(max_tokens) - 8)
     while _contar_tokens(modelo, prompt) > limite_tokens and historico:
         turno_completo = (
@@ -291,14 +291,14 @@ def _reduzir_prompt(prompt, historico, system_prompt, pergunta, n_ctx, max_token
         prompt = HISTORICO.montar_prompt(system_prompt, historico, pergunta) + sufixo
     if _contar_tokens(modelo, prompt) > limite_tokens:
         raise ValueError(
-            "A instrução do sistema, a pergunta ou o resultado MCP excedem a janela de contexto configurada. "
-            "Reduza o texto ou aumente n_ctx."
+            "The system instruction, question, or MCP result exceed the configured context window. "
+            "Shorten the text or increase n_ctx."
         )
     return prompt
 
 
 def gerar_resposta(modelo, prompt, mcp_habilitado=True, historico=None, sistema=None, pergunta=None):
-    """Gera a resposta e executa no máximo uma ferramenta MCP por turno."""
+    """Generate a reply and execute at most one MCP tool per turn."""
     texto = _gerar(modelo, prompt)
     if config.get("echo") and texto.startswith(prompt):
         texto = texto[len(prompt):].lstrip()
@@ -310,8 +310,8 @@ def gerar_resposta(modelo, prompt, mcp_habilitado=True, historico=None, sistema=
     resultado = MCP.chamar_ferramenta(nome, argumentos)
     texto_resultado = resultado["content"][0]["text"]
     sufixo = (
-        f"\n\nResultado da ferramenta MCP {nome}: {texto_resultado}"
-        "\n\nAgora responda ao usuário usando esse resultado.\nAssistente:"
+        f"\n\nResult of MCP tool {nome}: {texto_resultado}"
+        "\n\nNow respond to the user using this result.\nAssistant:"
     )
     prompt_com_resultado = _reduzir_prompt(
         prompt + sufixo, historico if historico is not None else [],
@@ -320,12 +320,12 @@ def gerar_resposta(modelo, prompt, mcp_habilitado=True, historico=None, sistema=
     return _gerar(modelo, prompt_com_resultado)
 
 def gerar_resposta_chat(modelo, mensagens, mcp_habilitado=True, historico=None, sistema=None, pergunta=None, opcoes=None):
-    """Gera respostas estruturadas e mantém a integração com MCP local."""
+    """Generate structured replies and retain local MCP integration."""
     texto, nativa = _gerar_chat_com_ferramentas(modelo, mensagens, mcp_habilitado, opcoes)
     chamada = nativa or (MCP.extrair_chamada(texto) if mcp_habilitado else None)
     if chamada is None:
         if mcp_habilitado and "<mcp>" in texto:
-            erro = "Erro MCP: chamada inválida. Verifique o formato dos argumentos."
+            erro = "MCP error: invalid call. Check the argument format."
             return _explicar_erro_mcp(modelo, erro)
         return texto
     nome, argumentos = chamada
@@ -335,14 +335,14 @@ def gerar_resposta_chat(modelo, mensagens, mcp_habilitado=True, historico=None, 
         return _explicar_erro_mcp(modelo, texto_resultado)
     mensagens_mcp = mensagens + [
         {"role": "assistant", "content": texto},
-        {"role": "user", "content": f"Resultado da ferramenta MCP {nome}: {texto_resultado}\n\nAgora responda ao usuário usando esse resultado."},
+        {"role": "user", "content": f"Result of MCP tool {nome}: {texto_resultado}\n\nNow respond to the user using this result."},
     ]
     if historico is not None:
         mensagens_mcp = _ajustar_contexto_chat(modelo, historico, sistema, pergunta, mensagens_mcp[-2:])
     else:
         limite = max(1, config["n_ctx"] - config["max_tokens"] - 8)
         if _contar_tokens_mensagens(modelo, mensagens_mcp) > limite:
-            raise ValueError("O resultado MCP excede a janela de contexto configurada.")
+            raise ValueError("The MCP result exceeds the configured context window.")
     return _gerar_chat(modelo, mensagens_mcp)
 
 def chat(
@@ -359,7 +359,7 @@ def chat(
     meta_dict=comandos
 )
 
-    """Executa um chat novo ou retomado e salva sua sessão ao encerrar."""
+    """Run a new or resumed chat and save its session on exit."""
     historico_backup = list(historico_inicial or [])
     limite_mensagens = config.get("historico_max_mensagens", 10)
     limite_turnos = limite_mensagens // 2
@@ -383,34 +383,37 @@ def chat(
             ).prompt
 
         while True:
-            pergunta = entrada("Você: ")
+            pergunta = entrada("You: ")
             if pergunta.lower() in ["sair", "exit", "quit", "/exit"]:
-                saida("Encerrando o chat. Até mais!")
+                saida("Closing chat. See you later!")
                 break
 
             if pergunta.strip() == "/mcp":
                 if config.get("mcp_local_habilitado", True):
                     ferramentas = MCP.listar_ferramentas()
                     saida(
-                        "Ferramentas MCP: " + ", ".join(item["name"] for item in ferramentas)
+                        "MCP tools: " + ", ".join(item["name"] for item in ferramentas)
                     )
                 else:
-                    saida("O MCP local está desativado nas configurações.")
+                    saida("Local MCP is disabled in settings.")
                 continue
 
-            if pergunta.strip() == "/hora_atual" or pergunta.strip().startswith("/calcular"):
+            partes = pergunta.split(maxsplit=1)
+            comando = partes[0] if partes else ""
+            argumento = partes[1] if len(partes) > 1 else ""
+            if (comando in ("/current_time", "/hora_atual") and not argumento) or comando in ("/calculate", "/calcular"):
                 mcp_habilitado = config.get("mcp_local_habilitado", True)
                 if not mcp_habilitado:
-                    saida("O MCP local está desativado nas configurações.")
+                    saida("Local MCP is disabled in settings.")
                     continue
-                if pergunta.strip() == "/hora_atual":
-                    nome, argumentos = "hora_atual", {}
+                if comando in ("/current_time", "/hora_atual"):
+                    nome, argumentos = "current_time", {}
                 else:
-                    expressao = pergunta.strip()[len("/calcular"):].strip()
+                    expressao = argumento.strip()
                     if not expressao:
-                        saida("Uso: /calcular <expressão>")
+                        saida("Usage: /calculate <expression>")
                         continue
-                    nome, argumentos = "calcular", {"expressao": expressao}
+                    nome, argumentos = "calculate", {"expression": expressao}
                 resultado = MCP.chamar_ferramenta(nome, argumentos)
                 texto_resposta = resultado["content"][0]["text"]
                 HISTORICO.adicionar_turno(historico_contexto, pergunta, texto_resposta)
@@ -431,7 +434,7 @@ def chat(
                     saida(arquivo.name) 
 
                 if not backups:
-                    saida("Nenhuma conversa salva.")
+                    saida("No saved conversations.")
                 continue
 
             mcp_habilitado = config.get("mcp_local_habilitado", True)
@@ -439,8 +442,8 @@ def chat(
                 getattr(modelo, "create_chat_completion", None)
             )
             inicio = time.perf_counter()
-            LOG.info("Gerando resposta; modelo=%s; modo=%s; historico_mensagens=%s; mcp=%s",
-                     nome_modelo or "desconhecido", "chat" if usar_template else "texto",
+            LOG.info("Generating response; model=%s; mode=%s; history_messages=%s; mcp=%s",
+                     nome_modelo or "unknown", "chat" if usar_template else "text",
                      len(historico_contexto), mcp_habilitado)
             try:
                 if usar_template:
@@ -459,11 +462,11 @@ def chat(
                         modelo, prompt, mcp_habilitado, historico_contexto, prompt_com_mcp, pergunta
                     )
             except ValueError as erro:
-                LOG.exception("Falha ao preparar contexto; modelo=%s", nome_modelo or "desconhecido")
-                saida(f"Não foi possível gerar a resposta: {erro}")
+                LOG.exception("Failed to prepare context; model=%s", nome_modelo or "unknown")
+                saida(f"Could not generate a response: {erro}")
                 continue
-            LOG.info("Resposta gerada; modelo=%s; duracao_segundos=%.2f",
-                     nome_modelo or "desconhecido", time.perf_counter() - inicio)
+            LOG.info("Response generated; model=%s; duration_seconds=%.2f",
+                     nome_modelo or "unknown", time.perf_counter() - inicio)
 
             HISTORICO.adicionar_turno(historico_contexto, pergunta, texto_resposta)
             HISTORICO.VerificadorLimiteTurnos(historico_contexto, limite_turnos)
@@ -472,10 +475,10 @@ def chat(
             saida(f"Model: {texto_resposta}")
 
     except (EOFError, KeyboardInterrupt):
-        saida("Chat interrompido. Salvando a conversa atual...")
+        saida("Chat interrupted. Saving the current conversation...")
     except (ValueError, RuntimeError, KeyError, TypeError) as erro:
-        LOG.exception("Falha ao gerar resposta; modelo=%s", nome_modelo or "desconhecido")
-        saida(f"Não foi possível gerar a resposta: {erro}")
+        LOG.exception("Failed to generate response; model=%s", nome_modelo or "unknown")
+        saida(f"Could not generate a response: {erro}")
     finally:
         if config.get("backup_chats_habilitado", True):
             try:
@@ -485,10 +488,10 @@ def chat(
                     config.get("diretorio_backup_chats", "backups_chats"),
                 )
             except (OSError, TypeError, ValueError) as erro:
-                LOG.exception("Falha ao salvar backup")
-                saida(f"Não foi possível salvar o backup: {erro}")
+                LOG.exception("Failed to save backup")
+                saida(f"Could not save the backup: {erro}")
                 caminho_backup = None
 
             if caminho_backup is not None:
-                LOG.info("Backup salvo: %s", caminho_backup.name)
-                saida(f"Backup salvo em: {caminho_backup}")
+                LOG.info("Backup saved: %s", caminho_backup.name)
+                saida(f"Backup saved to: {caminho_backup}")
