@@ -1,105 +1,105 @@
-"""Painéis de terminal inspirados em interfaces BIOS."""
+"""BIOS-inspired terminal panels."""
 
 import os
 
 from colorama import Fore, Style
 
 
-LARGURA = 76
+WIDTH = 76
 
 
-def limpar_tela():
+def clear_screen():
     os.system("cls" if os.name == "nt" else "clear")
 
 
-def _borda():
-    return f"{Fore.LIGHTCYAN_EX}╠{'═' * (LARGURA - 2)}╣{Style.RESET_ALL}"
+def _border():
+    return f"{Fore.LIGHTCYAN_EX}╠{'═' * (WIDTH - 2)}╣{Style.RESET_ALL}"
 
 
-def _linha(texto=""):
-    texto = str(texto)[: LARGURA - 4]
-    return f"{Fore.LIGHTCYAN_EX}║{Style.RESET_ALL} {texto:<{LARGURA - 4}} {Fore.LIGHTCYAN_EX}║{Style.RESET_ALL}"
+def _line(text=""):
+    text = str(text)[: WIDTH - 4]
+    return f"{Fore.LIGHTCYAN_EX}║{Style.RESET_ALL} {text:<{WIDTH - 4}} {Fore.LIGHTCYAN_EX}║{Style.RESET_ALL}"
 
 
-def painel(titulo, linhas, saida=print):
-    saida(f"{Fore.LIGHTCYAN_EX}╔{'═' * (LARGURA - 2)}╗{Style.RESET_ALL}")
-    saida(_linha(f"DRAGONIC 4456 // {titulo.upper()}"))
-    saida(_borda())
-    for linha in linhas:
-        saida(_linha(linha))
-    saida(f"{Fore.LIGHTCYAN_EX}╚{'═' * (LARGURA - 2)}╝{Style.RESET_ALL}")
+def panel(title, lines, output=print):
+    output(f"{Fore.LIGHTCYAN_EX}╔{'═' * (WIDTH - 2)}╗{Style.RESET_ALL}")
+    output(_line(f"DRAGONIC 4456 // {title.upper()}"))
+    output(_border())
+    for line in lines:
+        output(_line(line))
+    output(f"{Fore.LIGHTCYAN_EX}╚{'═' * (WIDTH - 2)}╝{Style.RESET_ALL}")
 
 
-def mostrar_menu_principal(entrada=input, saida=print, limpar=limpar_tela):
-    limpar()
-    painel(
-        "console de controle",
+def show_main_menu(input_fn=input, output=print, clear_fn=clear_screen):
+    clear_fn()
+    panel(
+        "control console",
         [
-            "STATUS: SISTEMA PRONTO",
+            "STATUS: SYSTEM READY",
             "",
-            "[1] Inicializar chat local",
-            "[2] Configurações do sistema",
-            "[3] Visualizar ou continuar chats salvos",
-            "[4] MCP local e integrações",
-            "[5] Desligar Dragonic",
+            "[1] Start local chat",
+            "[2] System settings",
+            "[3] View or resume saved chats",
+            "[4] Local MCP and integrations",
+            "[5] Shut down Dragonic",
         ],
-        saida,
+        output,
     )
-    return entrada("Selecione uma opção: ").strip()
+    return input_fn("Select an option: ").strip()
 
 
-def mostrar_configuracao(configuracao, saida=print):
-    painel(
-        "configurações editáveis",
+def show_config(configuration, output=print):
+    panel(
+        "editable settings",
         [
-            f"[1] System prompt: {configuracao['system_prompt']}",
-            f"[2] Temperatura: {configuracao['temperature']}",
-            f"[3] Máximo de tokens: {configuracao['max_tokens']}",
-            f"[4] Contexto do modelo (n_ctx): {configuracao.get('n_ctx', 2048)}",
-            f"[5] Histórico no prompt: {configuracao.get('historico_max_mensagens', 10)} mensagens",
-            f"[6] Stop: {' | '.join(configuracao['stop']) or '(nenhum)'}",
-            f"[7] Echo: {'ATIVADO' if configuracao['echo'] else 'DESATIVADO'}",
-            f"[8] Backup: {'ATIVADO' if configuracao.get('backup_chats_habilitado', True) else 'DESATIVADO'}",
-            f"[9] Pasta de backup: {configuracao.get('diretorio_backup_chats', 'backups_chats')}",
-            f"[10] Camadas na GPU (Vulkan/CUDA): {configuracao.get('n_gpu_layers', 0)} "
-            "(0 = CPU, -1 = todas)",
-            "[B] Rodar benchmark de modelo     [0] Voltar",
+            f"[1] System prompt: {configuration['system_prompt']}",
+            f"[2] Temperature: {configuration['temperature']}",
+            f"[3] Maximum tokens: {configuration['max_tokens']}",
+            f"[4] Model context (n_ctx): {configuration.get('n_ctx', 2048)}",
+            f"[5] Prompt history: {configuration.get('historico_max_mensagens', 10)} messages",
+            f"[6] Stop: {' | '.join(configuration['stop']) or '(none)'}",
+            f"[7] Echo: {'ENABLED' if configuration['echo'] else 'DISABLED'}",
+            f"[8] Backup: {'ENABLED' if configuration.get('backup_chats_habilitado', True) else 'DISABLED'}",
+            f"[9] Backup folder: {configuration.get('diretorio_backup_chats', 'backups_chats')}",
+            f"[10] GPU layers (Vulkan/CUDA): {configuration.get('n_gpu_layers', 0)} "
+            "(0 = CPU, -1 = all)",
+            "[B] Run model benchmark     [0] Back",
         ],
-        saida,
+        output,
     )
 
 
-def mostrar_backups(resumos, saida=print):
-    painel("chats salvos", resumos or ["Nenhum backup de chat encontrado."], saida)
+def show_backups(summaries, output=print):
+    panel("saved chats", summaries or ["No chat backups found."], output)
 
 
-def mostrar_conversa(mensagens, saida=print):
-    linhas = []
-    for mensagem in mensagens[-12:]:
-        papel = "Você" if mensagem.get("papel") == "usuario" else "Model"
-        texto = mensagem.get("conteudo", "").replace("\n", " ")
-        linhas.append(f"{papel}: {texto}")
-    painel("visualização de chat (últimas 12 mensagens)", linhas or ["Conversa vazia."], saida)
+def show_conversation(messages, output=print):
+    lines = []
+    for message in messages[-12:]:
+        role = "You" if message.get("papel") == "usuario" else "Model"
+        text = message.get("conteudo", "").replace("\n", " ")
+        lines.append(f"{role}: {text}")
+    panel("chat preview (last 12 messages)", lines or ["Empty conversation."], output)
 
 
-def mostrar_mcp(local_habilitado, servidores, pasta, saida=print):
-    linhas = [
-        f"MCP local: {'ATIVADO' if local_habilitado else 'DESATIVADO'}",
-        f"Pasta de integrações: {pasta}",
+def show_mcp(local_enabled, servers, folder, output=print):
+    lines = [
+        f"Local MCP: {'ENABLED' if local_enabled else 'DISABLED'}",
+        f"Integrations folder: {folder}",
         "",
-        "[1] Ativar/desativar MCP local",
-        "[2] Listar integrações externas",
-        "[3] Adicionar servidor MCP stdio",
-        "[4] Remover integração",
-        "[5] Mostrar caminho da pasta",
-        "[0] Voltar",
+        "[1] Toggle local MCP",
+        "[2] List external integrations",
+        "[3] Add stdio MCP server",
+        "[4] Remove integration",
+        "[5] Show folder path",
+        "[0] Back",
     ]
-    linhas.extend(
-        f"- {servidor['nome']} ({'ativo' if servidor.get('habilitado', True) else 'inativo'})"
-        for servidor in servidores
+    lines.extend(
+        f"- {server['nome']} ({'active' if server.get('habilitado', True) else 'inactive'})"
+        for server in servers
     )
-    painel("mcp e integrações", linhas, saida)
+    panel("MCP and integrations", lines, output)
 
 
-def mostrar_mensagem(mensagem, saida=print):
-    painel("mensagem do sistema", [mensagem], saida)
+def show_message(message, output=print):
+    panel("system message", [message], output)

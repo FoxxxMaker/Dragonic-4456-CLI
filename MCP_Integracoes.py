@@ -1,48 +1,48 @@
-"""Cadastro local de servidores MCP externos por stdio."""
+"""Local registry of external stdio MCP servers."""
 
 import json
 from pathlib import Path
 
 
-DIRETORIO_SERVIDORES = Path(__file__).resolve().parent / "MCP_Servers"
-ARQUIVO_CONFIGURACAO = DIRETORIO_SERVIDORES / "servidores.json"
+SERVERS_DIRECTORY = Path(__file__).resolve().parent / "MCP_Servers"
+CONFIG_FILE = SERVERS_DIRECTORY / "servidores.json"
 
 
-def _garantir_pasta():
-    DIRETORIO_SERVIDORES.mkdir(exist_ok=True)
+def _ensure_directory():
+    SERVERS_DIRECTORY.mkdir(exist_ok=True)
 
 
-def listar_servidores():
-    _garantir_pasta()
-    if not ARQUIVO_CONFIGURACAO.exists():
+def list_servers():
+    _ensure_directory()
+    if not CONFIG_FILE.exists():
         return []
-    with ARQUIVO_CONFIGURACAO.open("r", encoding="utf-8") as arquivo:
-        return json.load(arquivo).get("servidores", [])
+    with CONFIG_FILE.open("r", encoding="utf-8") as file:
+        return json.load(file).get("servidores", [])
 
 
-def salvar_servidores(servidores):
-    _garantir_pasta()
-    temporario = ARQUIVO_CONFIGURACAO.with_suffix(".tmp")
-    with temporario.open("w", encoding="utf-8") as arquivo:
-        json.dump({"servidores": servidores}, arquivo, ensure_ascii=False, indent=2)
-        arquivo.write("\n")
-    temporario.replace(ARQUIVO_CONFIGURACAO)
+def save_servers(servers):
+    _ensure_directory()
+    temporary = CONFIG_FILE.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8") as file:
+        json.dump({"servidores": servers}, file, ensure_ascii=False, indent=2)
+        file.write("\n")
+    temporary.replace(CONFIG_FILE)
 
 
-def adicionar_servidor(nome, comando, argumentos):
-    nome, comando = nome.strip(), comando.strip()
-    if not nome or not comando:
-        raise ValueError("Nome e comando são obrigatórios.")
-    servidores = listar_servidores()
-    if any(servidor["nome"].lower() == nome.lower() for servidor in servidores):
-        raise ValueError("Já existe uma integração com esse nome.")
-    servidores.append({"nome": nome, "comando": comando, "argumentos": argumentos, "habilitado": True})
-    salvar_servidores(servidores)
+def add_server(name, command, arguments):
+    name, command = name.strip(), command.strip()
+    if not name or not command:
+        raise ValueError("Name and command are required.")
+    servers = list_servers()
+    if any(server["nome"].lower() == name.lower() for server in servers):
+        raise ValueError("An integration with this name already exists.")
+    servers.append({"nome": name, "comando": command, "argumentos": arguments, "habilitado": True})
+    save_servers(servers)
 
 
-def remover_servidor(nome):
-    servidores = listar_servidores()
-    restantes = [servidor for servidor in servidores if servidor["nome"].lower() != nome.lower()]
-    if len(restantes) == len(servidores):
-        raise ValueError("Integração não encontrada.")
-    salvar_servidores(restantes)
+def remove_server(name):
+    servers = list_servers()
+    remaining = [server for server in servers if server["nome"].lower() != name.lower()]
+    if len(remaining) == len(servers):
+        raise ValueError("Integration not found.")
+    save_servers(remaining)

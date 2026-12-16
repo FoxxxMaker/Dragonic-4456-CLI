@@ -13,200 +13,200 @@ import MCP_Local
 
 
 class BackupChatTests(unittest.TestCase):
-    def test_salvar_configuracao_persiste_json(self):
-        caminho_original = Chat.CAMINHO_CONFIGURACAO
-        configuracao_original = Chat.config
-        with tempfile.TemporaryDirectory() as diretorio_temporario:
-            caminho_temporario = Path(diretorio_temporario) / "Config.json"
-            Chat.CAMINHO_CONFIGURACAO = caminho_temporario
+    def test_save_config_persists_json(self):
+        original_path = Chat.CONFIG_PATH
+        original_configuration = Chat.config
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            temporary_path = Path(temporary_directory) / "Config.json"
+            Chat.CONFIG_PATH = temporary_path
             Chat.config = {"temperature": 0.7, "max_tokens": 120}
             try:
-                Chat.salvar_configuracao()
-                conteudo = json.loads(caminho_temporario.read_text(encoding="utf-8"))
+                Chat.save_config()
+                content = json.loads(temporary_path.read_text(encoding="utf-8"))
             finally:
-                Chat.CAMINHO_CONFIGURACAO = caminho_original
-                Chat.config = configuracao_original
+                Chat.CONFIG_PATH = original_path
+                Chat.config = original_configuration
 
-        self.assertEqual(conteudo["temperature"], 0.7)
-        self.assertEqual(conteudo["max_tokens"], 120)
+        self.assertEqual(content["temperature"], 0.7)
+        self.assertEqual(content["max_tokens"], 120)
 
-    def test_salvar_backup_preserva_todas_as_mensagens_em_json_utf8(self):
-        mensagens = [
+    def test_save_backup_preserves_all_messages_in_utf8_json(self):
+        messages = [
             {"papel": "usuario", "conteudo": "Olá"},
             {"papel": "assistente", "conteudo": "Oi, lobo!"},
         ]
-        with tempfile.TemporaryDirectory() as diretorio_temporario:
-            caminho = Backup_Chat.salvar_backup(
-                mensagens,
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Backup_Chat.save_backup(
+                messages,
                 "Sistema de teste",
-                diretorio_temporario,
-                momento=datetime(2026, 10, 12, 14, 30, 0, 1),
+                temporary_directory,
+                timestamp=datetime(2026, 10, 12, 14, 30, 0, 1),
             )
-            conteudo = json.loads(caminho.read_text(encoding="utf-8"))
+            content = json.loads(path.read_text(encoding="utf-8"))
 
-        self.assertEqual(conteudo["formato"], "dragonic-chat-backup-v1")
-        self.assertEqual(conteudo["mensagens"], mensagens)
-        self.assertEqual(caminho.name, "chat_2026-10-12_14-30-00_000001.json")
+        self.assertEqual(content["formato"], "dragonic-chat-backup-v1")
+        self.assertEqual(content["mensagens"], messages)
+        self.assertEqual(path.name, "chat_2026-10-12_14-30-00_000001.json")
 
-    def test_chat_cria_backup_completo_mesmo_quando_contexto_e_limitado(self):
-        configuracao_original = Chat.config
-        with tempfile.TemporaryDirectory() as diretorio_temporario:
+    def test_chat_creates_full_backup_with_limited_context(self):
+        original_configuration = Chat.config
+        with tempfile.TemporaryDirectory() as temporary_directory:
             Chat.config = {
-                **configuracao_original,
+                **original_configuration,
                 "historico_max_mensagens": 1,
                 "backup_chats_habilitado": True,
-                "diretorio_backup_chats": diretorio_temporario,
+                "diretorio_backup_chats": temporary_directory,
             }
-            entradas = iter(["primeira", "segunda", "sair"])
-            saidas = []
+            inputs = iter(["primeira", "segunda", "sair"])
+            outputs = []
 
-            def modelo(**_):
+            def model(**_):
                 return {"choices": [{"text": "resposta"}]}
 
             try:
-                Chat.chat(modelo, entrada=lambda _: next(entradas), saida=saidas.append)
+                Chat.chat(model, input_fn=lambda _: next(inputs), output=outputs.append)
             finally:
-                Chat.config = configuracao_original
+                Chat.config = original_configuration
 
-            arquivos = list(Path(diretorio_temporario).glob("*.json"))
-            conteudo = json.loads(arquivos[0].read_text(encoding="utf-8"))
+            files = list(Path(temporary_directory).glob("*.json"))
+            content = json.loads(files[0].read_text(encoding="utf-8"))
 
-        self.assertEqual(len(arquivos), 1)
-        self.assertEqual(len(conteudo["mensagens"]), 4)
-        self.assertIn("Backup salvo em:", "\n".join(saidas))
+        self.assertEqual(len(files), 1)
+        self.assertEqual(len(content["mensagens"]), 4)
+        self.assertIn("Backup saved to:", "\n".join(outputs))
 
-    def test_listar_e_carregar_backup(self):
-        with tempfile.TemporaryDirectory() as diretorio_temporario:
-            caminho = Backup_Chat.salvar_backup(
+    def test_list_and_load_backup(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Backup_Chat.save_backup(
                 [{"papel": "usuario", "conteudo": "continuar"}],
                 "prompt",
-                diretorio_temporario,
+                temporary_directory,
             )
-            backups = Backup_Chat.listar_backups(diretorio_temporario)
-            conteudo = Backup_Chat.carregar_backup(caminho)
+            backups = Backup_Chat.list_backups(temporary_directory)
+            content = Backup_Chat.load_backup(path)
 
-        self.assertEqual(backups, [caminho])
-        self.assertEqual(conteudo["mensagens"][0]["conteudo"], "continuar")
+        self.assertEqual(backups, [path])
+        self.assertEqual(content["mensagens"][0]["conteudo"], "continuar")
 
-    def test_chat_retoma_historico_e_usa_prompt_original(self):
-        configuracao_original = Chat.config
-        Chat.config = {**configuracao_original, "backup_chats_habilitado": False}
-        entradas = iter(["nova mensagem", "sair"])
+    def test_chat_resumes_history_and_uses_original_prompt(self):
+        original_configuration = Chat.config
+        Chat.config = {**original_configuration, "backup_chats_habilitado": False}
+        inputs = iter(["nova mensagem", "sair"])
         prompts = []
 
-        def modelo(**argumentos):
-            prompts.append(argumentos["prompt"])
+        def model(**arguments):
+            prompts.append(arguments["prompt"])
             return {"choices": [{"text": "continuação"}]}
 
-        saidas = []
+        outputs = []
         try:
             Chat.chat(
-                modelo,
-                entrada=lambda _: next(entradas),
-                saida=saidas.append,
-                historico_inicial=[{"papel": "usuario", "conteudo": "mensagem antiga"}],
+                model,
+                input_fn=lambda _: next(inputs),
+                output=outputs.append,
+                initial_history=[{"papel": "usuario", "conteudo": "mensagem antiga"}],
                 system_prompt="prompt antigo",
             )
         finally:
-            Chat.config = configuracao_original
+            Chat.config = original_configuration
 
         self.assertIn("prompt antigo", prompts[0])
         self.assertIn("mensagem antiga", prompts[0])
-        self.assertIn("CHAT RETOMADO", "\n".join(saidas))
-        self.assertIn("Você: mensagem antiga", "\n".join(saidas))
+        self.assertIn("RESUMED CHAT", "\n".join(outputs))
+        self.assertIn("You: mensagem antiga", "\n".join(outputs))
 
 
 class BenchmarkTests(unittest.TestCase):
-    def test_benchmark_retorna_medidas_da_resposta(self):
-        resultado = Benchmark.executar(
+    def test_benchmark_returns_response_metrics(self):
+        result = Benchmark.run(
             lambda **_: {"choices": [{"text": "ok"}], "usage": {"completion_tokens": 3}},
             {"max_tokens": 80, "stop": []},
         )
 
-        self.assertEqual(resultado["tokens"], 3)
-        self.assertGreaterEqual(resultado["duracao_segundos"], 0)
+        self.assertEqual(result["tokens"], 3)
+        self.assertGreaterEqual(result["duracao_segundos"], 0)
 
 
 class McpLocalTests(unittest.TestCase):
-    def test_cadastro_de_integracao_mcp_stdio(self):
-        diretorio_original = MCP_Integracoes.DIRETORIO_SERVIDORES
-        arquivo_original = MCP_Integracoes.ARQUIVO_CONFIGURACAO
-        with tempfile.TemporaryDirectory() as diretorio_temporario:
-            MCP_Integracoes.DIRETORIO_SERVIDORES = Path(diretorio_temporario)
-            MCP_Integracoes.ARQUIVO_CONFIGURACAO = Path(diretorio_temporario) / "servidores.json"
+    def test_register_stdio_mcp_integration(self):
+        original_directory = MCP_Integracoes.SERVERS_DIRECTORY
+        original_file = MCP_Integracoes.CONFIG_FILE
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            MCP_Integracoes.SERVERS_DIRECTORY = Path(temporary_directory)
+            MCP_Integracoes.CONFIG_FILE = Path(temporary_directory) / "servidores.json"
             try:
-                MCP_Integracoes.adicionar_servidor("teste", "python", ["servidor.py"])
-                servidores = MCP_Integracoes.listar_servidores()
-                MCP_Integracoes.remover_servidor("teste")
+                MCP_Integracoes.add_server("teste", "python", ["servidor.py"])
+                servers = MCP_Integracoes.list_servers()
+                MCP_Integracoes.remove_server("teste")
             finally:
-                MCP_Integracoes.DIRETORIO_SERVIDORES = diretorio_original
-                MCP_Integracoes.ARQUIVO_CONFIGURACAO = arquivo_original
+                MCP_Integracoes.SERVERS_DIRECTORY = original_directory
+                MCP_Integracoes.CONFIG_FILE = original_file
 
-        self.assertEqual(servidores[0]["nome"], "teste")
-        self.assertEqual(servidores[0]["argumentos"], ["servidor.py"])
+        self.assertEqual(servers[0]["nome"], "teste")
+        self.assertEqual(servers[0]["argumentos"], ["servidor.py"])
 
-    def test_calculadora_mcp_aceita_operacoes_basicas(self):
-        resultado = MCP_Local.chamar_ferramenta("calcular", {"expressao": "2 * (3 + 4)"})
+    def test_mcp_calculator_supports_basic_operations(self):
+        result = MCP_Local.call_tool("calcular", {"expressao": "2 * (3 + 4)"})
 
-        self.assertFalse(resultado["isError"])
-        self.assertEqual(resultado["content"][0]["text"], "Resultado: 14")
+        self.assertFalse(result["isError"])
+        self.assertEqual(result["content"][0]["text"], "Result: 14")
 
-    def test_chat_mostra_nome_gguf_e_usa_resultado_mcp(self):
-        configuracao_original = Chat.config
-        Chat.config = {**configuracao_original, "backup_chats_habilitado": False}
-        respostas = iter([
+    def test_chat_displays_gguf_name_and_uses_mcp_result(self):
+        original_configuration = Chat.config
+        Chat.config = {**original_configuration, "backup_chats_habilitado": False}
+        responses = iter([
             '<mcp>{"name":"calcular","arguments":{"expressao":"2+2"}}</mcp>',
             "O resultado é 4.",
         ])
-        saidas = []
+        outputs = []
 
-        def modelo(**_):
-            return {"choices": [{"text": next(respostas)}]}
+        def model(**_):
+            return {"choices": [{"text": next(responses)}]}
 
         try:
             Chat.chat(
-                modelo,
-                entrada=lambda _: "sair" if len(saidas) > 1 else "quanto é 2+2?",
-                saida=saidas.append,
-                nome_modelo="modelo-teste.gguf",
+                model,
+                input_fn=lambda _: "sair" if len(outputs) > 1 else "quanto é 2+2?",
+                output=outputs.append,
+                model_name="modelo-teste.gguf",
             )
         finally:
-            Chat.config = configuracao_original
+            Chat.config = original_configuration
 
-        self.assertEqual(saidas[0], "modelo-teste.gguf")
-        self.assertIn("Model: O resultado é 4.", saidas)
+        self.assertEqual(outputs[0], "modelo-teste.gguf")
+        self.assertIn("Model: O resultado é 4.", outputs)
 
 
 class InterfaceCliTests(unittest.TestCase):
-    def test_menu_exibe_opcoes_e_retorna_escolha(self):
-        saidas = []
-        escolha = Interface_CLI.mostrar_menu_principal(
-            entrada=lambda _: "2",
-            saida=saidas.append,
-            limpar=lambda: None,
+    def test_menu_displays_options_and_returns_choice(self):
+        outputs = []
+        choice = Interface_CLI.show_main_menu(
+            input_fn=lambda _: "2",
+            output=outputs.append,
+            clear_fn=lambda: None,
         )
 
-        self.assertEqual(escolha, "2")
-        tela = "\n".join(saidas)
-        self.assertIn("DRAGONIC 4456 // CONSOLE DE CONTROLE", tela)
-        self.assertIn("[1] Inicializar chat local", tela)
-        self.assertIn("[3] Visualizar ou continuar chats salvos", tela)
-        self.assertIn("[4] MCP local e integrações", tela)
-        self.assertIn("[5] Desligar Dragonic", tela)
+        self.assertEqual(choice, "2")
+        screen = "\n".join(outputs)
+        self.assertIn("DRAGONIC 4456 // CONTROL CONSOLE", screen)
+        self.assertIn("[1] Start local chat", screen)
+        self.assertIn("[3] View or resume saved chats", screen)
+        self.assertIn("[4] Local MCP and integrations", screen)
+        self.assertIn("[5] Shut down Dragonic", screen)
 
-    def test_configuracao_exibe_controle_de_camadas_gpu(self):
-        saidas = []
+    def test_configuration_displays_gpu_layers_control(self):
+        outputs = []
 
-        Interface_CLI.mostrar_configuracao({
+        Interface_CLI.show_config({
             "system_prompt": "teste",
             "temperature": 0.7,
             "max_tokens": 10,
             "stop": [],
             "echo": False,
             "n_gpu_layers": -1,
-        }, saida=saidas.append)
+        }, output=outputs.append)
 
-        self.assertIn("[10] Camadas na GPU (Vulkan/CUDA): -1", "\n".join(saidas))
+        self.assertIn("[10] GPU layers (Vulkan/CUDA): -1", "\n".join(outputs))
 
 
 if __name__ == "__main__":

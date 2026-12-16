@@ -1,68 +1,68 @@
-"""Backup local e legível das conversas do Dragonic."""
+"""Local, readable backup of Dragonic conversations."""
 
 import json
 from datetime import datetime
 from pathlib import Path
 
 
-RAIZ_PROJETO = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parent
 
 
-def resolver_diretorio_backup(diretorio):
-    """Resolve um diretório relativo a partir da pasta do projeto."""
-    caminho = Path(diretorio)
-    if not caminho.is_absolute():
-        caminho = RAIZ_PROJETO / caminho
-    return caminho
+def resolve_backup_directory(directory):
+    """Resolve a relative directory from the project folder."""
+    path = Path(directory)
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
+    return path
 
 
-def salvar_backup(historico, system_prompt, diretorio="backups_chats", momento=None):
-    """Salva uma sessão completa em JSON e retorna o caminho criado."""
-    if not historico:
+def save_backup(history, system_prompt, directory="backups_chats", timestamp=None):
+    """Save a complete session as JSON and return its path."""
+    if not history:
         return None
 
-    momento = momento or datetime.now()
-    pasta_backup = resolver_diretorio_backup(diretorio)
-    pasta_backup.mkdir(parents=True, exist_ok=True)
+    timestamp = timestamp or datetime.now()
+    backup_folder = resolve_backup_directory(directory)
+    backup_folder.mkdir(parents=True, exist_ok=True)
 
-    nome_arquivo = f"chat_{momento.strftime('%Y-%m-%d_%H-%M-%S_%f')}.json"
-    caminho_backup = pasta_backup / nome_arquivo
-    caminho_temporario = caminho_backup.with_suffix(".tmp")
-    conteudo = {
+    filename = f"chat_{timestamp.strftime('%Y-%m-%d_%H-%M-%S_%f')}.json"
+    backup_path = backup_folder / filename
+    temporary_path = backup_path.with_suffix(".tmp")
+    content = {
         "formato": "dragonic-chat-backup-v1",
-        "criado_em": momento.isoformat(timespec="seconds"),
+        "criado_em": timestamp.isoformat(timespec="seconds"),
         "system_prompt": system_prompt,
-        "mensagens": historico,
+        "mensagens": history,
     }
 
-    with caminho_temporario.open("w", encoding="utf-8") as arquivo:
-        json.dump(conteudo, arquivo, ensure_ascii=False, indent=2)
-        arquivo.write("\n")
+    with temporary_path.open("w", encoding="utf-8") as file:
+        json.dump(content, file, ensure_ascii=False, indent=2)
+        file.write("\n")
 
-    caminho_temporario.replace(caminho_backup)
-    return caminho_backup
+    temporary_path.replace(backup_path)
+    return backup_path
 
 
-def listar_backups(diretorio="backups_chats"):
-    """Lista os backups mais recentes primeiro."""
-    pasta_backup = resolver_diretorio_backup(diretorio)
-    if not pasta_backup.exists():
+def list_backups(directory="backups_chats"):
+    """List the newest backups first."""
+    backup_folder = resolve_backup_directory(directory)
+    if not backup_folder.exists():
         return []
-    return sorted(pasta_backup.glob("chat_*.json"), reverse=True)
+    return sorted(backup_folder.glob("chat_*.json"), reverse=True)
 
 
-def carregar_backup(caminho):
-    """Lê e valida o formato de um backup salvo pelo Dragonic."""
-    with Path(caminho).open("r", encoding="utf-8") as arquivo:
-        backup = json.load(arquivo)
+def load_backup(path):
+    """Read and validate a Dragonic backup."""
+    with Path(path).open("r", encoding="utf-8") as file:
+        backup = json.load(file)
     if not isinstance(backup, dict) or backup.get("formato") != "dragonic-chat-backup-v1":
-        raise ValueError("O arquivo não é um backup válido do Dragonic.")
-    mensagens = backup.get("mensagens")
-    if not isinstance(mensagens, list) or any(
+        raise ValueError("The file is not a valid Dragonic backup.")
+    messages = backup.get("mensagens")
+    if not isinstance(messages, list) or any(
         not isinstance(item, dict)
         or item.get("papel") not in {"usuario", "assistente"}
         or not isinstance(item.get("conteudo"), str)
-        for item in mensagens
+        for item in messages
     ):
-        raise ValueError("O backup contém mensagens inválidas.")
+        raise ValueError("The backup contains invalid messages.")
     return backup

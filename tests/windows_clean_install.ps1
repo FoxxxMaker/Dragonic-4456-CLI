@@ -1,4 +1,4 @@
-# Smoke test manual em uma máquina Windows limpa com Python Launcher e acesso à rede.
+# Manual smoke test on a clean Windows machine with Python Launcher and network access.
 [CmdletBinding()]
 param(
     [ValidateSet('CPU', 'Vulkan', 'CUDA')]
@@ -17,7 +17,7 @@ try {
     Push-Location $root
     try {
         py -3 .\empacotar.py --output $archive | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw 'Empacotamento do projeto falhou.' }
+        if ($LASTEXITCODE -ne 0) { throw 'Project packaging failed.' }
     }
     finally { Pop-Location }
     Expand-Archive -Path $archive -DestinationPath $extract
@@ -26,20 +26,20 @@ try {
     $installerArgs = @('-ExecutionPolicy', 'Bypass', '-File', $installer, '-Backend', $Backend)
     if ($Backend -eq 'CUDA') { $installerArgs += @('-CudaVersion', $CudaVersion) }
     & powershell.exe @installerArgs
-    if ($LASTEXITCODE -ne 0) { throw 'Instalador Windows retornou erro.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Windows installer returned an error.' }
     $python = Join-Path $project '.venv\Scripts\python.exe'
     & $python -m pip check
-    if ($LASTEXITCODE -ne 0) { throw 'pip check falhou.' }
+    if ($LASTEXITCODE -ne 0) { throw 'pip check failed.' }
     & $python -m compileall -q $project
-    if ($LASTEXITCODE -ne 0) { throw 'Compilação dos módulos Python falhou.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Python module compilation failed.' }
     & $python (Join-Path $project 'Diagnostico.py') --output (Join-Path $tempRoot 'diagnostico.json')
-    if ($LASTEXITCODE -ne 0) { throw 'Geração do relatório de diagnóstico falhou.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Diagnostic report generation failed.' }
     & $python -m unittest discover -s (Join-Path $project 'tests') -v
-    if ($LASTEXITCODE -ne 0) { throw 'Suíte de testes falhou no ambiente Windows limpo.' }
-    Write-Host "Smoke test Windows ($Backend) concluído. Artefatos temporários: $tempRoot"
+    if ($LASTEXITCODE -ne 0) { throw 'Test suite failed on the clean Windows environment.' }
+    Write-Host "Windows smoke test ($Backend) complete. Temporary artifacts: $tempRoot"
 }
 catch {
-    Write-Host "Smoke test Windows falhou: $_" -ForegroundColor Red
-    Write-Host "Arquivos temporários preservados para diagnóstico: $tempRoot"
+    Write-Host "Windows smoke test failed: $_" -ForegroundColor Red
+    Write-Host "Temporary files preserved for diagnostics: $tempRoot"
     exit 1
 }

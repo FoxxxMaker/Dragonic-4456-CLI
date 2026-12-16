@@ -1,8 +1,10 @@
 {
-    "/mcp": "Listar ferramentas MCP",
-    "/calcular": "Calcular expressão matemática",
-    "/hora_atual": "Exibir hora local",
-    "/exit": "Sair do chat",
-    "/benchmark": "Executar benchmark do modelo",
-    "/chats": "Listar chats salvos"
+    "/mcp": "List MCP tools",
+    "/calculate": "Calculate a mathematical expression",
+    "/current_time": "Show local time",
+    "/exit": "Exit the chat",
+    "/benchmark": "Run the model benchmark",
+    "/chats": "List saved chats",
+    "/calcular": "Calculate a mathematical expression (legacy alias)",
+    "/hora_atual": "Show local time (legacy alias)"
 }

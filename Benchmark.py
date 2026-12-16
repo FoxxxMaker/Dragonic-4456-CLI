@@ -1,4 +1,4 @@
-"""Benchmark curto para verificar a geração do modelo carregado."""
+"""Short benchmark to verify generation with the loaded model."""
 
 import logging
 from time import perf_counter
@@ -6,36 +6,36 @@ from time import perf_counter
 
 LOG = logging.getLogger("dragonic.benchmark")
 LOG.addHandler(logging.NullHandler())
-PROMPT_BENCHMARK = "Responda somente: benchmark concluído."
+PROMPT_BENCHMARK = "Reply only: benchmark complete."
 
 
-def executar(modelo, configuracao):
-    LOG.info("Iniciando benchmark")
+def run(model, configuration):
+    LOG.info("Starting benchmark")
     try:
-        resultado = _executar(modelo, configuracao)
+        result = _run(model, configuration)
     except Exception:
-        LOG.exception("Falha no benchmark")
+        LOG.exception("Benchmark failed")
         raise
-    LOG.info("Benchmark concluído; tokens=%s; duracao_segundos=%.2f; tokens_por_segundo=%.2f",
-             resultado["tokens"], resultado["duracao_segundos"], resultado["tokens_por_segundo"])
-    return resultado
+    LOG.info("Benchmark complete; tokens=%s; duration_seconds=%.2f; tokens_per_second=%.2f",
+             result["tokens"], result["duracao_segundos"], result["tokens_por_segundo"])
+    return result
 
 
-def _executar(modelo, configuracao):
-    inicio = perf_counter()
-    resposta = modelo(
+def _run(model, configuration):
+    start_time = perf_counter()
+    response = model(
         prompt=PROMPT_BENCHMARK,
-        max_tokens=min(configuracao["max_tokens"], 32),
+        max_tokens=min(configuration["max_tokens"], 32),
         temperature=0.0,
-        stop=configuracao["stop"],
+        stop=configuration["stop"],
         echo=False,
     )
-    duracao = perf_counter() - inicio
-    texto = resposta["choices"][0]["text"].strip()
-    tokens = resposta.get("usage", {}).get("completion_tokens", len(texto.split()))
+    duration = perf_counter() - start_time
+    text = response["choices"][0]["text"].strip()
+    tokens = response.get("usage", {}).get("completion_tokens", len(text.split()))
     return {
-        "duracao_segundos": duracao,
+        "duracao_segundos": duration,
         "tokens": tokens,
-        "tokens_por_segundo": tokens / duracao if duracao else 0.0,
-        "texto": texto,
+        "tokens_por_segundo": tokens / duration if duration else 0.0,
+        "texto": text,
     }
