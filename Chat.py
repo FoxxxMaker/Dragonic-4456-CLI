@@ -3,6 +3,7 @@ import logging
 import time
 import Benchmark
 from pathlib import Path
+from i18n import DEFAULT_LANGUAGE, is_supported, set_language, tr
 
 import Backup_Chat as BACKUP
 import Chat_History as HISTORY
@@ -20,6 +21,7 @@ with commands_path.open(encoding="utf-8") as file:
     commands = json.load(file)
 
 DEFAULT_CONFIG = {
+    "language": DEFAULT_LANGUAGE,
     "system_prompt": "System: You are a helpful, polite, and intelligent assistant.",
     "system_prompt_erro_mcp": "Explain the error in English in three lines: Error, Cause, and Solution. State only the known cause and suggest a practical solution. If the exact cause is unknown, say so. Do not invent information, use Markdown, or execute tools. Use at most 40 words.",
     "max_tokens": 80,
@@ -52,6 +54,9 @@ def validate_config(data):
         return result
     result.update(data)
     errors = []
+    if not is_supported(result.get("language")):
+        errors.append("language")
+        result["language"] = DEFAULT_LANGUAGE
     key = "system_prompt_erro_mcp"
     value = result.get(key)
     
@@ -96,10 +101,12 @@ def validate_config(data):
         result["stop"] = DEFAULT_CONFIG["stop"][:]
     if errors:
         LOG.warning("Invalid configuration fields: %s", ", ".join(sorted(set(errors))))
-        print("Invalid configuration fields: " + ", ".join(sorted(set(errors))) + "; using defaults for those fields.")
+        print(tr("Invalid configuration fields: {fields}; using defaults for those fields.").format(
+            fields=", ".join(sorted(set(errors)))
+        ))
     if result["max_tokens"] >= result["n_ctx"]:
         LOG.warning("max_tokens must be less than n_ctx; using the default")
-        print("Invalid configuration: max_tokens must be less than n_ctx; using the default max_tokens.")
+        print(tr("Invalid configuration: max_tokens must be less than n_ctx; using the default max_tokens."))
         result["max_tokens"] = DEFAULT_CONFIG["max_tokens"]
     return result
 
@@ -109,15 +116,16 @@ def _load_config():
         with CONFIG_PATH.open("r", encoding="utf-8") as file:
             data = json.load(file)
         if not isinstance(data, dict):
-            raise ValueError("the root must be a JSON object")
+            raise ValueError(tr("the root must be a JSON object"))
     except (OSError, json.JSONDecodeError, ValueError) as error:
         LOG.warning("Failed to read configuration; using defaults: %s", error)
-        print(f"Invalid configuration; using defaults ({error}).")
+        print(tr("Invalid configuration; using defaults ({error}).").format(error=error))
         data = {}
     return validate_config(data)
 
 
 config = _load_config()
+set_language(config["language"])
 
 
 def save_config():
@@ -126,16 +134,17 @@ def save_config():
         json.dump(config, file, ensure_ascii=False, indent=2)
         file.write("\n")
     temporary_path.replace(CONFIG_PATH)
+    set_language(config.get("language", DEFAULT_LANGUAGE))
 
 
 def show_history(history, output=print):
     if not history:
         return
-    output("\n=== RESUMED CHAT: PREVIOUS MESSAGES ===")
+    output(tr("\n=== RESUMED CHAT: PREVIOUS MESSAGES ==="))
     for message in history:
-        role = "You" if message.get("papel") == "usuario" else "Model"
+        role = tr("You") if message.get("papel") == "usuario" else tr("Model")
         output(f"{role}: {message.get('conteudo', '')}")
-    output("=== END OF HISTORY ===\n")
+    output(tr("=== END OF HISTORY ===\n"))
 
 
 def _generate(model, prompt):
@@ -149,7 +158,7 @@ def _generate(model, prompt):
     try:
         return response["choices"][0]["text"].strip()
     except (KeyError, IndexError, TypeError, AttributeError) as error:
-        raise RuntimeError("The backend returned an invalid text response.") from error
+        raise RuntimeError(tr("The backend returned an invalid text response.")) from error
 
 def _generate_chat(model, messages):
     response = model.create_chat_completion(
@@ -161,10 +170,10 @@ def _generate_chat(model, messages):
     try:
         content = response["choices"][0]["message"].get("content", "")
         if not isinstance(content, str):
-            raise TypeError("non-text content")
+            raise TypeError(tr("non-text content"))
         return content.strip()
     except (KeyError, IndexError, TypeError, AttributeError) as error:
-        raise RuntimeError("The backend returned an invalid chat response.") from error
+        raise RuntimeError(tr("The backend returned an invalid chat response.")) from error
 
 def _explain_mcp_error(model, error):
     messages = [
@@ -206,7 +215,7 @@ def _generate_chat_with_tools(model, messages, enabled, options=None):
     if _has_gguf_template(model):
         total = _count_message_tokens(model, messages, **options)
         if total > config["n_ctx"] - config["max_tokens"] - 8:
-            raise ValueError("Messages and MCP tools exceed the configured context window.")
+            raise ValueError(tr("Messages and MCP tools exceed the configured context window."))
     try:
         response = model.create_chat_completion(
             messages=messages, **options,
@@ -223,7 +232,7 @@ def _generate_chat_with_tools(model, messages, enabled, options=None):
             return message.get("content") or "", (function.get("name"), arguments)
         content = message.get("content", "")
         if not isinstance(content, str):
-            raise RuntimeError("The backend returned an invalid chat response.")
+            raise RuntimeError(tr("The backend returned an invalid chat response."))
         return content.strip(), None
     except TypeError:
         return _generate_chat(model, messages), None
@@ -261,7 +270,7 @@ def _count_message_tokens(model, messages, **kwargs):
             return len(model.tokenize(formatted.prompt.encode("utf-8"), add_bos=False, special=True))
         return _count_tokens(model, formatted.prompt, special=True)
     except (TypeError, ValueError, RuntimeError, TemplateError) as error:
-        raise ValueError(f"Could not count tokens in the GGUF chat template: {error}") from error
+        raise ValueError(tr("Could not count tokens in the GGUF chat template: {error}").format(error=error)) from error
 
 
 def _fit_chat_context(model, history, system, question, extras=(), options=None):
@@ -271,7 +280,7 @@ def _fit_chat_context(model, history, system, question, extras=(), options=None)
         if _count_message_tokens(model, messages, **(options or {})) <= limit:
             return messages
         if not history:
-            raise ValueError("The instruction, question, tools, or MCP result exceed the configured context window.")
+            raise ValueError(tr("The instruction, question, tools, or MCP result exceed the configured context window."))
         complete_turn = (len(history) >= 2 and history[0]["papel"] == "usuario"
                           and history[1]["papel"] == "assistente")
         del history[:2 if complete_turn else 1]
@@ -291,8 +300,8 @@ def _trim_prompt(prompt, history, system_prompt, question, n_ctx, max_tokens, mo
         prompt = HISTORY.build_prompt(system_prompt, history, question) + suffix
     if _count_tokens(model, prompt) > token_limit:
         raise ValueError(
-            "The system instruction, question, or MCP result exceed the configured context window. "
-            "Shorten the text or increase n_ctx."
+            tr("The system instruction, question, or MCP result exceed the configured context window. "
+            "Shorten the text or increase n_ctx.")
         )
     return prompt
 
@@ -325,7 +334,7 @@ def generate_chat_response(model, messages, mcp_enabled=True, history=None, syst
     call = native_call or (MCP.extract_call(text) if mcp_enabled else None)
     if call is None:
         if mcp_enabled and "<mcp>" in text:
-            error = "MCP error: invalid call. Check the argument format."
+            error = tr("MCP error: invalid call. Check the argument format.")
             return _explain_mcp_error(model, error)
         return text
     name, arguments = call
@@ -342,7 +351,7 @@ def generate_chat_response(model, messages, mcp_enabled=True, history=None, syst
     else:
         limit = max(1, config["n_ctx"] - config["max_tokens"] - 8)
         if _count_message_tokens(model, mcp_messages) > limit:
-            raise ValueError("The MCP result exceeds the configured context window.")
+            raise ValueError(tr("The MCP result exceeds the configured context window."))
     return _generate_chat(model, mcp_messages)
 
 def chat(
@@ -356,7 +365,7 @@ def chat(
     completer = WordCompleter(
     list(commands),
     sentence=True,
-    meta_dict=commands
+    meta_dict={command: tr(description) for command, description in commands.items()}
 )
 
     """Run a new or resumed chat and save its session on exit."""
@@ -383,19 +392,19 @@ def chat(
             ).prompt
 
         while True:
-            question = input_fn("You: ")
+            question = input_fn(tr("You: "))
             if question.lower() in ["sair", "exit", "quit", "/exit"]:
-                output("Closing chat. See you later!")
+                output(tr("Closing chat. See you later!"))
                 break
 
             if question.strip() == "/mcp":
                 if config.get("mcp_local_habilitado", True):
                     tools = MCP.list_tools()
                     output(
-                        "MCP tools: " + ", ".join(item["name"] for item in tools)
+                        tr("MCP tools: {tools}").format(tools=", ".join(item["name"] for item in tools))
                     )
                 else:
-                    output("Local MCP is disabled in settings.")
+                    output(tr("Local MCP is disabled in settings."))
                 continue
 
             parts = question.split(maxsplit=1)
@@ -404,22 +413,22 @@ def chat(
             if (command in ("/current_time", "/hora_atual") and not argument) or command in ("/calculate", "/calcular"):
                 mcp_enabled = config.get("mcp_local_habilitado", True)
                 if not mcp_enabled:
-                    output("Local MCP is disabled in settings.")
+                    output(tr("Local MCP is disabled in settings."))
                     continue
                 if command in ("/current_time", "/hora_atual"):
                     name, arguments = "current_time", {}
                 else:
                     expression = argument.strip()
                     if not expression:
-                        output("Usage: /calculate <expression>")
+                        output(tr("Usage: /calculate <expression>"))
                         continue
                     name, arguments = "calculate", {"expression": expression}
-                result = MCP.call_tool(name, arguments)
+                result = MCP.call_tool(name, arguments, localize=True)
                 response_text = result["content"][0]["text"]
                 HISTORY.add_turn(context_history, question, response_text)
                 HISTORY.trim_history_turns(context_history, turn_limit)
                 HISTORY.add_turn(backup_history, question, response_text)
-                output(f"Model: {response_text}")
+                output(tr("Model: {response}").format(response=response_text))
                 continue
             if question.strip().lower() == "/benchmark":
                 result = Benchmark.run(model, config)
@@ -434,7 +443,7 @@ def chat(
                     output(file.name) 
 
                 if not backups:
-                    output("No saved conversations.")
+                    output(tr("No saved conversations."))
                 continue
 
             mcp_enabled = config.get("mcp_local_habilitado", True)
@@ -463,7 +472,7 @@ def chat(
                     )
             except ValueError as error:
                 LOG.exception("Failed to prepare context; model=%s", model_name or "unknown")
-                output(f"Could not generate a response: {error}")
+                output(tr("Could not generate a response: {error}").format(error=error))
                 continue
             LOG.info("Response generated; model=%s; duration_seconds=%.2f",
                      model_name or "unknown", time.perf_counter() - start_time)
@@ -472,13 +481,13 @@ def chat(
             HISTORY.trim_history_turns(context_history, turn_limit)
             HISTORY.add_turn(backup_history, question, response_text)
 
-            output(f"Model: {response_text}")
+            output(tr("Model: {response}").format(response=response_text))
 
     except (EOFError, KeyboardInterrupt):
-        output("Chat interrupted. Saving the current conversation...")
+        output(tr("Chat interrupted. Saving the current conversation..."))
     except (ValueError, RuntimeError, KeyError, TypeError) as error:
         LOG.exception("Failed to generate response; model=%s", model_name or "unknown")
-        output(f"Could not generate a response: {error}")
+        output(tr("Could not generate a response: {error}").format(error=error))
     finally:
         if config.get("backup_chats_habilitado", True):
             try:
@@ -489,9 +498,9 @@ def chat(
                 )
             except (OSError, TypeError, ValueError) as error:
                 LOG.exception("Failed to save backup")
-                output(f"Could not save the backup: {error}")
+                output(tr("Could not save the backup: {error}").format(error=error))
                 backup_path = None
 
             if backup_path is not None:
                 LOG.info("Backup saved: %s", backup_path.name)
-                output(f"Backup saved to: {backup_path}")
+                output(tr("Backup saved to: {path}").format(path=backup_path))

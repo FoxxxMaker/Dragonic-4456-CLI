@@ -1,0 +1,503 @@
+# Brazilian Portuguese interface translations for Dragonic.
+msgid ""
+msgstr ""
+"Project-Id-Version: Dragonic-4456-CLI\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "\n=== RESUMED CHAT: PREVIOUS MESSAGES ==="
+msgstr "\n=== CHAT RETOMADO: MENSAGENS ANTERIORES ==="
+
+msgid "\nSystem ready!"
+msgstr "\nSistema pronto!"
+
+msgid "(none)"
+msgstr "(nenhum)"
+
+msgid "=== END OF HISTORY ===\n"
+msgstr "=== FIM DO HISTÓRICO ===\n"
+
+msgid "An integration with this name already exists."
+msgstr "Já existe uma integração com esse nome."
+
+msgid "An unexpected error occurred. Check the Dragonic log or error output."
+msgstr "Ocorreu um erro inesperado. Consulte o log do Dragonic ou a saída de erros."
+
+msgid "Arguments must be a JSON object."
+msgstr "Os argumentos precisam ser um objeto JSON."
+
+msgid "Arguments separated by |: "
+msgstr "Argumentos separados por |: "
+
+msgid "Available models:"
+msgstr "Modelos disponíveis:"
+
+msgid "Backup folder: "
+msgstr "Pasta de backup: "
+
+#, python-brace-format
+msgid "Backup saved to: {path}"
+msgstr "Backup salvo em: {path}"
+
+msgid "Calculate a mathematical expression"
+msgstr "Calcular expressão matemática"
+
+msgid "Calculate a mathematical expression (legacy alias)"
+msgstr "Calcular expressão matemática (alias antigo)"
+
+msgid "Chat interrupted. Saving the current conversation..."
+msgstr "Chat interrompido. Salvando a conversa atual..."
+
+msgid "Choose a chat (0 to return): "
+msgstr "Escolha um chat (0 para voltar): "
+
+#, python-brace-format
+msgid "Choose a number between 1 and {count}."
+msgstr "Escolha um número entre 1 e {count}."
+
+msgid "Closing chat. See you later!"
+msgstr "Encerrando o chat. Até mais!"
+
+msgid "Command (e.g., npx): "
+msgstr "Comando (ex.: npx): "
+
+msgid "Configuration saved, but the current wheel is still CPU-only. Run install_windows.ps1 -Backend Vulkan or -Backend CUDA."
+msgstr "Configuração salva, mas o wheel atual ainda é CPU. Execute install_windows.ps1 -Backend Vulkan ou -Backend CUDA."
+
+#, python-brace-format
+msgid "Could not count tokens in the GGUF chat template: {error}"
+msgstr "Não foi possível contabilizar o chat template GGUF: {error}"
+
+#, python-brace-format
+msgid "Could not generate a response: {error}"
+msgstr "Não foi possível gerar a resposta: {error}"
+
+msgid "Could not open this backup."
+msgstr "Não foi possível abrir esse backup."
+
+#, python-brace-format
+msgid "Could not save the backup: {error}"
+msgstr "Não foi possível salvar o backup: {error}"
+
+#, python-brace-format
+msgid "Could not save the configuration: {error}"
+msgstr "Não foi possível salvar a configuração: {error}"
+
+#, python-brace-format
+msgid "Current language: {language}"
+msgstr "Idioma atual: {language}"
+
+msgid "DISABLED"
+msgstr "DESATIVADO"
+
+msgid "Dragonic 4456 Console V0.3 // BIOS MODE"
+msgstr "Console Dragonic 4456 V0.3 // MODO BIOS"
+
+msgid "Dragonic shut down. See you next time!"
+msgstr "Dragonic desligado. Até a próxima!"
+
+msgid "ENABLED"
+msgstr "ATIVADO"
+
+#, python-brace-format
+msgid "Empty chat template: {name}"
+msgstr "Chat template vazio: {name}"
+
+msgid "Empty conversation."
+msgstr "Conversa vazia."
+
+msgid "Enter only the number of a listed model."
+msgstr "Digite apenas o número de um modelo listado."
+
+msgid "Enter the number of the model to load: "
+msgstr "Digite o número do modelo que deseja carregar: "
+
+msgid "Exit the chat"
+msgstr "Sair do chat"
+
+msgid "GPU acceleration was selected, but the current llama-cpp-python build is CPU-only. Run install_windows.ps1 -Backend Vulkan or -Backend CUDA."
+msgstr "A aceleração GPU foi selecionada, mas o llama-cpp-python atual é CPU. Execute install_windows.ps1 -Backend Vulkan ou -Backend CUDA."
+
+#, python-brace-format
+msgid "GPU {name}: available VRAM {available}; total {total}."
+msgstr "GPU {name}: VRAM disponível {available}; total {total}."
+
+msgid "Integration name: "
+msgstr "Nome da integração: "
+
+msgid "Integration not found."
+msgstr "Integração não encontrada."
+
+#, python-brace-format
+msgid "Integrations folder: {folder}"
+msgstr "Pasta de integrações: {folder}"
+
+msgid "Interface language changed."
+msgstr "Idioma da interface alterado."
+
+msgid "Invalid MCP option."
+msgstr "Opção MCP inválida."
+
+#, python-brace-format
+msgid "Invalid chat template: {error}"
+msgstr "Chat template inválido: {error}"
+
+#, python-brace-format
+msgid "Invalid configuration fields: {fields}; using defaults for those fields."
+msgstr "Configuração inválida nos campos {fields}; usando padrões nesses campos."
+
+msgid "Invalid configuration: max_tokens must be less than n_ctx; using the default max_tokens."
+msgstr "Configuração inválida: max_tokens deve ser menor que n_ctx; usando o padrão de max_tokens."
+
+#, python-brace-format
+msgid "Invalid configuration; using defaults ({error})."
+msgstr "Configuração inválida; usando padrões ({error})."
+
+msgid "Invalid option."
+msgstr "Opção inválida."
+
+msgid "Invalid option. Choose a listed number."
+msgstr "Opção inválida. Escolha um número listado."
+
+msgid "Invalid or missing required arguments."
+msgstr "Argumentos inválidos ou obrigatórios ausentes."
+
+msgid "Language / Idioma"
+msgstr "Idioma / Language"
+
+msgid "List MCP tools"
+msgstr "Listar ferramentas MCP"
+
+msgid "List saved chats"
+msgstr "Listar chats salvos"
+
+msgid "Local MCP is disabled in settings."
+msgstr "O MCP local está desativado nas configurações."
+
+#, python-brace-format
+msgid "Local MCP: {value}"
+msgstr "MCP local: {value}"
+
+msgid "Local date and time: %d/%m/%Y %H:%M:%S"
+msgstr "Data e hora local: %d/%m/%Y %H:%M:%S"
+
+msgid "MCP and integrations"
+msgstr "MCP e integrações"
+
+msgid "MCP error: invalid call. Check the argument format."
+msgstr "Erro MCP: chamada inválida. Verifique o formato dos argumentos."
+
+#, python-brace-format
+msgid "MCP error: {error}"
+msgstr "Erro MCP: {error}"
+
+#, python-brace-format
+msgid "MCP folder: {folder}"
+msgstr "Pasta MCP: {folder}"
+
+#, python-brace-format
+msgid "MCP tools: {tools}"
+msgstr "Ferramentas MCP: {tools}"
+
+msgid "Messages and MCP tools exceed the configured context window."
+msgstr "As mensagens e ferramentas MCP excedem a janela de contexto configurada."
+
+msgid "Model"
+msgstr "Modelo"
+
+#, python-brace-format
+msgid "Model: {response}"
+msgstr "Modelo: {response}"
+
+msgid "Name and command are required."
+msgstr "Nome e comando são obrigatórios."
+
+msgid "Name of the integration to remove: "
+msgstr "Nome da integração para remover: "
+
+msgid "New system prompt: "
+msgstr "Novo prompt de sistema: "
+
+#, python-brace-format
+msgid "New value for {label}: "
+msgstr "Novo valor para {label}: "
+
+msgid "No .gguf models were found in the Models folder."
+msgstr "Nenhum modelo .gguf foi encontrado na pasta Models."
+
+msgid "No chat backups found."
+msgstr "Nenhum backup de chat encontrado."
+
+msgid "No saved conversations."
+msgstr "Nenhuma conversa salva."
+
+#, python-brace-format
+msgid "Pre-load: model {size}; context {context} tokens; available RAM {ram}."
+msgstr "Pré-carga: modelo {size}; contexto {context} tokens; RAM disponível {ram}."
+
+msgid "Preliminary estimate, not a guarantee: file size is not memory consumption. Larger contexts increase the KV cache; buffers, architecture, and offloading also affect RAM/VRAM."
+msgstr "Estimativa preventiva, sem garantia: tamanho em disco não é consumo de memória. Contextos maiores aumentam o cache KV; buffers, arquitetura e offload também afetam RAM/VRAM."
+
+msgid "Press ENTER to access the console: "
+msgstr "Pressione ENTER para acessar o console: "
+
+msgid "Press ENTER to continue: "
+msgstr "Pressione ENTER para continuar: "
+
+msgid "Press ENTER to return to settings: "
+msgstr "Pressione ENTER para voltar às configurações: "
+
+msgid "Press ENTER to return: "
+msgstr "Pressione ENTER para voltar: "
+
+msgid "Press ENTER to try again: "
+msgstr "Pressione ENTER para tentar novamente: "
+
+#, python-brace-format
+msgid "Rejected value for {key}; check the limits in the documentation."
+msgstr "Valor rejeitado para {key}; confira os limites descritos na documentação."
+
+msgid "Resources may be insufficient. Continue? [y/N]:"
+msgstr "Recursos possivelmente insuficientes. Deseja continuar? [s/N]:"
+
+#, python-brace-format
+msgid "Result: {value}"
+msgstr "Resultado: {value}"
+
+msgid "Run the model benchmark"
+msgstr "Executar benchmark do modelo"
+
+msgid "STATUS: SYSTEM READY"
+msgstr "STATUS: SISTEMA PRONTO"
+
+msgid "Select a field to change: "
+msgstr "Selecione o campo que deseja alterar: "
+
+msgid "Select an MCP option: "
+msgstr "Selecione uma opção MCP: "
+
+msgid "Select an option: "
+msgstr "Selecione uma opção: "
+
+msgid "Show local time"
+msgstr "Exibir hora local"
+
+msgid "Show local time (legacy alias)"
+msgstr "Exibir hora local (alias antigo)"
+
+msgid "Stop sequences separated by | (empty clears all): "
+msgstr "Stops separados por | (vazio remove todos): "
+
+msgid "The MCP result exceeds the configured context window."
+msgstr "O resultado MCP excede a janela de contexto configurada."
+
+msgid "The backend returned an invalid chat response."
+msgstr "O backend retornou uma resposta de chat inválida."
+
+msgid "The backend returned an invalid text response."
+msgstr "O backend retornou uma resposta de texto inválida."
+
+msgid "The backup contains invalid messages."
+msgstr "O backup contém mensagens inválidas."
+
+msgid "The expression accepts only numbers and basic mathematical operations."
+msgstr "A expressão aceita apenas números e operações matemáticas básicas."
+
+msgid "The expression must be a short string."
+msgstr "A expressão precisa ser um texto curto."
+
+msgid "The file is not a valid Dragonic backup."
+msgstr "O arquivo não é um backup válido do Dragonic."
+
+msgid "The instruction, question, tools, or MCP result exceed the configured context window."
+msgstr "A instrução, a pergunta, as ferramentas ou o resultado MCP excedem a janela de contexto configurada."
+
+msgid "The maximum allowed exponent is 100."
+msgstr "O expoente máximo permitido é 100."
+
+msgid "The result exceeds the allowed limit."
+msgstr "O resultado excede o limite permitido."
+
+msgid "The system instruction, question, or MCP result exceed the configured context window. Shorten the text or increase n_ctx."
+msgstr "A instrução do sistema, a pergunta ou o resultado MCP excedem a janela de contexto configurada. Reduza o texto ou aumente n_ctx."
+
+msgid "Unknown MCP tool."
+msgstr "Ferramenta MCP desconhecida."
+
+#, python-brace-format
+msgid "Unknown MCP tool: {name}"
+msgstr "Ferramenta MCP desconhecida: {name}"
+
+msgid "Usage: /calculate <expression>"
+msgstr "Uso: /calculate <expressão>"
+
+msgid "Use -1, 0, or a positive integer."
+msgstr "Use -1, 0 ou um número inteiro positivo."
+
+#, python-brace-format
+msgid "Use a number greater than or equal to {minimum}."
+msgstr "Use um número maior ou igual a {minimum}."
+
+msgid "VRAM not detected."
+msgstr "VRAM não detectável."
+
+msgid "Vulkan/CUDA GPU layers (-1 for all, 0 for CPU): "
+msgstr "Camadas na GPU Vulkan/CUDA (-1 para todas, 0 para CPU): "
+
+msgid "Warning: the model file meets or exceeds available RAM; loading may be slow or fail."
+msgstr "Aviso: o arquivo do modelo alcança ou excede a RAM disponível; pode haver lentidão ou falha."
+
+msgid "Warning: the model may not fit entirely in a GPU's VRAM; usage depends on offloading."
+msgstr "Aviso: o modelo pode não caber inteiro na VRAM de uma GPU; o uso depende do offload."
+
+msgid "You"
+msgstr "Você"
+
+msgid "You: "
+msgstr "Você: "
+
+msgid "[0] Back"
+msgstr "[0] Voltar"
+
+#, python-brace-format
+msgid "[10] GPU layers (Vulkan/CUDA): {value} (0 = CPU, -1 = all)"
+msgstr "[10] Camadas na GPU (Vulkan/CUDA): {value} (0 = CPU, -1 = todas)"
+
+msgid "[1] Resume this chat  [0] Back: "
+msgstr "[1] Continuar este chat  [0] Voltar: "
+
+msgid "[1] Start local chat"
+msgstr "[1] Inicializar chat local"
+
+#, python-brace-format
+msgid "[1] System prompt: {value}"
+msgstr "[1] Prompt de sistema: {value}"
+
+msgid "[1] Toggle local MCP"
+msgstr "[1] Ativar/desativar MCP local"
+
+msgid "[2] List external integrations"
+msgstr "[2] Listar integrações externas"
+
+msgid "[2] System settings"
+msgstr "[2] Configurações do sistema"
+
+#, python-brace-format
+msgid "[2] Temperature: {value}"
+msgstr "[2] Temperatura: {value}"
+
+msgid "[3] Add stdio MCP server"
+msgstr "[3] Adicionar servidor MCP stdio"
+
+#, python-brace-format
+msgid "[3] Maximum tokens: {value}"
+msgstr "[3] Máximo de tokens: {value}"
+
+msgid "[3] View or resume saved chats"
+msgstr "[3] Visualizar ou continuar chats salvos"
+
+msgid "[4] Local MCP and integrations"
+msgstr "[4] MCP local e integrações"
+
+#, python-brace-format
+msgid "[4] Model context (n_ctx): {value}"
+msgstr "[4] Contexto do modelo (n_ctx): {value}"
+
+msgid "[4] Remove integration"
+msgstr "[4] Remover integração"
+
+#, python-brace-format
+msgid "[5] Prompt history: {value} messages"
+msgstr "[5] Histórico no prompt: {value} mensagens"
+
+msgid "[5] Show folder path"
+msgstr "[5] Mostrar caminho da pasta"
+
+msgid "[5] Shut down Dragonic"
+msgstr "[5] Desligar Dragonic"
+
+msgid "[6] Language / Idioma"
+msgstr "[6] Idioma / Language"
+
+#, python-brace-format
+msgid "[6] Stop: {value}"
+msgstr "[6] Stop: {value}"
+
+#, python-brace-format
+msgid "[7] Echo: {value}"
+msgstr "[7] Echo: {value}"
+
+#, python-brace-format
+msgid "[8] Backup: {value}"
+msgstr "[8] Backup: {value}"
+
+#, python-brace-format
+msgid "[9] Backup folder: {value}"
+msgstr "[9] Pasta de backup: {value}"
+
+msgid "[B] Run model benchmark     [0] Back"
+msgstr "[B] Rodar benchmark do modelo     [0] Voltar"
+
+msgid "active"
+msgstr "ativo"
+
+msgid "chat preview (last 12 messages)"
+msgstr "visualização de chat (últimas 12 mensagens)"
+
+msgid "control console"
+msgstr "console de controle"
+
+msgid "division by zero"
+msgstr "divisão por zero"
+
+msgid "editable settings"
+msgstr "configurações editáveis"
+
+msgid "float division by zero"
+msgstr "divisão por zero"
+
+msgid "float modulo"
+msgstr "módulo por zero"
+
+msgid "inactive"
+msgstr "inativo"
+
+msgid "integer modulo by zero"
+msgstr "módulo por zero"
+
+msgid "loading model"
+msgstr "carregando modelo"
+
+msgid "maximum tokens"
+msgstr "máximo de tokens"
+
+msgid "model context"
+msgstr "contexto do modelo"
+
+msgid "non-text content"
+msgstr "conteúdo não textual"
+
+msgid "not detected"
+msgstr "não detectável"
+
+msgid "prompt history"
+msgstr "histórico no prompt"
+
+msgid "saved chats"
+msgstr "chats salvos"
+
+msgid "system message"
+msgstr "mensagem do sistema"
+
+msgid "temperature"
+msgstr "temperatura"
+
+msgid "the root must be a JSON object"
+msgstr "a raiz precisa ser um objeto JSON"
+
+#, python-brace-format
+msgid "{tokens} tokens in {duration:.2f}s ({speed:.2f} tokens/s)."
+msgstr "{tokens} tokens em {duration:.2f}s ({speed:.2f} tokens/s)."
