@@ -20,10 +20,22 @@ done
 [[ "$BACKEND" =~ ^(CPU|VULKAN|CUDA)$ ]] || { echo "Invalid backend: choose CPU, Vulkan, or CUDA." >&2; exit 2; }
 [[ "$CUDA_VERSION" =~ ^(cu118|cu121|cu122|cu123|cu124|cu125|cu130|cu132)$ ]] || { echo "Invalid CUDA version: $CUDA_VERSION" >&2; exit 2; }
 
-PYTHON="${PYTHON:-python3}"
-command -v "$PYTHON" >/dev/null 2>&1 || { echo "Python 3 not found. Install Python 3.12 or newer and try again." >&2; exit 1; }
-"$PYTHON" -c 'import sys; print("Python", sys.version.split()[0]); sys.exit(0 if (3,12) <= sys.version_info[:2] <= (3,15) else 1)' || {
-  echo "Incompatible Python version. This installer supports Python 3.12 through 3.15." >&2; exit 1;
+# Prefer the supported interpreters, not the system's potentially newer python3.
+if [[ -z "${PYTHON:-}" ]]; then
+  for candidate in python3.13 python3.12 python3; do
+    if command -v "$candidate" >/dev/null 2>&1 &&
+       "$candidate" -c 'import sys; sys.exit(0 if sys.version_info[:2] in ((3,12), (3,13)) else 1)' >/dev/null 2>&1; then
+      PYTHON="$candidate"
+      break
+    fi
+  done
+fi
+if [[ -z "${PYTHON:-}" ]] || ! command -v "$PYTHON" >/dev/null 2>&1; then
+  echo "Compatible Python not found. Install Python 3.12 or 3.13, or set PYTHON to its path." >&2
+  exit 1
+fi
+"$PYTHON" -c 'import sys; print("Python", sys.version.split()[0]); sys.exit(0 if sys.version_info[:2] in ((3,12), (3,13)) else 1)' || {
+  echo "Incompatible Python version. This Beta supports Python 3.12 and 3.13." >&2; exit 1;
 }
 if ! command -v cc >/dev/null 2>&1 && ! command -v gcc >/dev/null 2>&1; then
   echo "Warning: C compiler not found. The selected backend requires a compatible binary wheel." >&2
@@ -34,7 +46,7 @@ if [[ ! -x "$VENV/bin/python" ]]; then
   "$PYTHON" -m venv "$VENV" || { echo "Failed to create virtual environment; check the python3-venv package." >&2; exit 1; }
 fi
 VPY="$VENV/bin/python"
-"$VPY" -c 'import sys; sys.exit(0 if (3,12) <= sys.version_info[:2] <= (3,15) else 1)' || {
+"$VPY" -c 'import sys; sys.exit(0 if sys.version_info[:2] in ((3,12), (3,13)) else 1)' || {
   echo "The .venv environment uses an incompatible Python version. Remove only .venv and run again." >&2; exit 1;
 }
 
@@ -43,7 +55,7 @@ case "$BACKEND" in
   VULKAN) INDEX="https://abetlen.github.io/llama-cpp-python/whl/vulkan" ;;
   CUDA)
     [[ "$("$VPY" -c 'import sys; print(sys.version_info.minor)')" -le 12 ]] || {
-      echo "For CUDA with current dependencies, use Python 3.12; CPU supports Python 3.15." >&2; exit 1;
+      echo "For CUDA with current dependencies, use Python 3.12." >&2; exit 1;
     }
     INDEX="https://abetlen.github.io/llama-cpp-python/whl/$CUDA_VERSION" ;;
 esac
@@ -55,7 +67,7 @@ echo "Installing dependencies with the $BACKEND backend (no local compilation) .
   echo "Failed to obtain compatible wheels. Check the network, Python version/architecture, and backend dependencies." >&2; exit 1;
 }
 "$VPY" -m pip check || { echo "The environment contains inconsistent dependencies." >&2; exit 1; }
-"$VPY" -c 'import sys; from llama_cpp import Llama, llama_supports_gpu_offload; import colorama; gpu = llama_supports_gpu_offload(); print("llama-cpp-python imported; GPU offload:", gpu); sys.exit(0 if sys.argv[1] == "CPU" or gpu else 1)' "$BACKEND" || {
+"$VPY" -c 'import sys; from llama_cpp import Llama, llama_backend_init, llama_backend_free, llama_supports_gpu_offload; import colorama, prompt_toolkit; llama_backend_init(); gpu = llama_supports_gpu_offload(); llama_backend_free(); print("llama-cpp-python backend initialized; GPU offload:", gpu); sys.exit(0 if sys.argv[1] == "CPU" or gpu else 1)' "$BACKEND" || {
   echo "Could not load the native backend. Check system libraries and GPU drivers." >&2; exit 1;
 }
 echo "Installation complete. Start with: $VPY $ROOT/Main.py"

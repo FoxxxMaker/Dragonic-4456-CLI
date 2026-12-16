@@ -306,6 +306,12 @@ def _trim_prompt(prompt, history, system_prompt, question, n_ctx, max_tokens, mo
     return prompt
 
 
+def _malformed_mcp_error():
+    # Do not log raw model output or argument values: they may contain private data.
+    LOG.warning("Malformed MCP call rejected before execution")
+    return tr("MCP error: invalid call. Check the argument format.")
+
+
 def generate_response(model, prompt, mcp_enabled=True, history=None, system=None, question=None):
     """Generate a reply and execute at most one MCP tool per turn."""
     text = _generate(model, prompt)
@@ -313,6 +319,8 @@ def generate_response(model, prompt, mcp_enabled=True, history=None, system=None
         text = text[len(prompt):].lstrip()
     call = MCP.extract_call(text) if mcp_enabled else None
     if call is None:
+        if mcp_enabled and MCP.has_call_marker(text):
+            return _malformed_mcp_error()
         return text
 
     name, arguments = call
@@ -333,17 +341,21 @@ def generate_chat_response(model, messages, mcp_enabled=True, history=None, syst
     text, native_call = _generate_chat_with_tools(model, messages, mcp_enabled, options)
     call = native_call or (MCP.extract_call(text) if mcp_enabled else None)
     if call is None:
-        if mcp_enabled and "<mcp>" in text:
-            error = tr("MCP error: invalid call. Check the argument format.")
-            return _explain_mcp_error(model, error)
+        if mcp_enabled and MCP.has_call_marker(text):
+            return _malformed_mcp_error()
         return text
     name, arguments = call
     result = MCP.call_tool(name, arguments)
     result_text = result["content"][0]["text"]
     if result.get("isError", False):
         return _explain_mcp_error(model, result_text)
+    # A fallback may contain fabricated result text after the call. Feed only
+    # the recognized call and authentic tool result back to the model.
+    assistant_call = text
+    if native_call is None and MCP.has_call_marker(text):
+        assistant_call = "<mcp>" + json.dumps({"name": name, "arguments": arguments}, ensure_ascii=False) + "</mcp>"
     mcp_messages = messages + [
-        {"role": "assistant", "content": text},
+        {"role": "assistant", "content": assistant_call},
         {"role": "user", "content": f"Result of MCP tool {name}: {result_text}\n\nNow respond to the user using this result."},
     ]
     if history is not None:
@@ -433,15 +445,11 @@ def chat(
             if question.strip().lower() == "/benchmark":
                 result = Benchmark.run(model, config)
                 output(f"{result['tokens_por_segundo']:.2f} tokens/s")
-                continue 
-                if question.strip().lower() == "/chats":
-                    backups = BACKUP.list_backups(
-                    config["diretorio_backup_chats"]
-        )
-
+                continue
+            if question.strip().lower() == "/chats":
+                backups = BACKUP.list_backups(config["diretorio_backup_chats"])
                 for file in backups:
-                    output(file.name) 
-
+                    output(file.name)
                 if not backups:
                     output(tr("No saved conversations."))
                 continue
