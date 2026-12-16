@@ -1,5 +1,6 @@
 """Local, readable backup of Dragonic conversations."""
 
+from i18n import tr
 import json
 from datetime import datetime
 from pathlib import Path
@@ -56,7 +57,7 @@ def load_backup(path):
     with Path(path).open("r", encoding="utf-8") as file:
         backup = json.load(file)
     if not isinstance(backup, dict) or backup.get("formato") != "dragonic-chat-backup-v1":
-        raise ValueError("The file is not a valid Dragonic backup.")
+        raise ValueError(tr("The file is not a valid Dragonic backup."))
     messages = backup.get("mensagens")
     if not isinstance(messages, list) or any(
         not isinstance(item, dict)
@@ -64,5 +65,5 @@ def load_backup(path):
         or not isinstance(item.get("conteudo"), str)
         for item in messages
     ):
-        raise ValueError("The backup contains invalid messages.")
+        raise ValueError(tr("The backup contains invalid messages."))
     return backup

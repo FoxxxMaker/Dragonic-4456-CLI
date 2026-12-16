@@ -56,6 +56,8 @@ Para gerar um ZIP reproduzível com código, documentação, licença, instalado
 
 ## Configuração
 
+O idioma da interface pode ser alterado pela opção **6 — Language / Idioma** no menu principal. A preferência (`en_US` ou `pt_BR`) é salva automaticamente em `Config.json`, sem alterar o prompt do modelo. Consulte [traduções](locales/README.md) para contribuir com outros idiomas.
+
 O arquivo [Config.json](Config.json) reúne:
 
 - `system_prompt`: instruções iniciais do modelo.

@@ -1,3 +1,4 @@
+from i18n import tr
 import subprocess
 from pathlib import Path
 
@@ -60,11 +61,11 @@ def configure_template(model, path):
             return
         template = external.read_text(encoding="utf-8-sig")
         if not template.strip():
-            raise ValueError(f"Empty chat template: {external.name}")
+            raise ValueError(tr("Empty chat template: {name}").format(name=external.name))
     try:
         formatter = create_formatter(model, template)
     except Exception as error:
-        raise ValueError(f"Invalid chat template: {error}") from error
+        raise ValueError(tr("Invalid chat template: {error}").format(error=error)) from error
     model.chat_handler = formatter.to_chat_handler()
     model._dragonic_formatter = formatter
 
@@ -76,13 +77,13 @@ def load_model(path, n_ctx=2048, n_gpu_layers=0):
 
     if n_gpu_layers and not gpu_available():
         raise RuntimeError(
-            "GPU acceleration was selected, but the current llama-cpp-python build is CPU-only. "
-            "Run install_windows.ps1 -Backend Vulkan or -Backend CUDA."
+            tr("GPU acceleration was selected, but the current llama-cpp-python build is CPU-only. "
+            "Run install_windows.ps1 -Backend Vulkan or -Backend CUDA.")
         )
 
     if check_resources(path, n_ctx, n_gpu_layers):
         try:
-            response = input("Resources may be insufficient. Continue? [y/N]:")
+            response = input(tr("Resources may be insufficient. Continue? [y/N]:"))
         except (EOFError, KeyboardInterrupt):
             return None
         if response.strip().lower() not in ("y", "s"):

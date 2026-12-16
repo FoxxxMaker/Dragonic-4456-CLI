@@ -5,6 +5,7 @@ import json
 import logging
 import re
 from datetime import datetime
+from i18n import tr, mark
 
 
 CALL_PATTERN = re.compile(r"<mcp>\s*(\{.*?\})\s*</mcp>", re.DOTALL)
@@ -35,7 +36,7 @@ def list_tools():
 
 def _calculate(expression):
     if not isinstance(expression, str) or not expression.strip() or len(expression) > 200:
-        raise ValueError("The expression must be a short string.")
+        raise ValueError(mark("The expression must be a short string."))
     tree = ast.parse(expression, mode="eval")
 
     def evaluate(node):
@@ -56,22 +57,23 @@ def _calculate(expression):
             }
             left_value, right_value = evaluate(node.left), evaluate(node.right)
             if isinstance(node.op, ast.Pow) and abs(right_value) > 100:
-                raise ValueError("The maximum allowed exponent is 100.")
+                raise ValueError(mark("The maximum allowed exponent is 100."))
             result = operators[type(node.op)](left_value, right_value)
             if isinstance(result, (int, float)) and abs(result) > 1e100:
-                raise ValueError("The result exceeds the allowed limit.")
+                raise ValueError(mark("The result exceeds the allowed limit."))
             return result
-        raise ValueError("The expression accepts only numbers and basic mathematical operations.")
+        raise ValueError(mark("The expression accepts only numbers and basic mathematical operations."))
 
     return evaluate(tree)
 
 
-def call_tool(name, arguments):
+def call_tool(name, arguments, *, localize=False):
     """Execute a tool and return a response inspired by tools/call."""
+    translate = tr if localize else mark
     LOG.info("Executing MCP tool: %s", name)
     try:
         if not isinstance(arguments, dict):
-            raise ValueError("Arguments must be a JSON object.")
+            raise ValueError(mark("Arguments must be a JSON object."))
         # Keep accepting existing Portuguese tool calls without changing their callers.
         effective_name = {"hora_atual": "current_time", "calcular": "calculate"}.get(name, name)
         if name == "calcular" and "expressao" in arguments and "expression" not in arguments:
@@ -79,18 +81,18 @@ def call_tool(name, arguments):
             arguments["expression"] = arguments.pop("expressao")
         schemas = {item["name"]: item["inputSchema"] for item in list_tools()}
         if effective_name not in schemas:
-            raise ValueError("Unknown MCP tool.")
+            raise ValueError(mark("Unknown MCP tool."))
         schema = schemas[effective_name]
         missing = set(schema.get("required", ())) - arguments.keys()
         extras = arguments.keys() - schema["properties"].keys()
         if missing or extras:
-            raise ValueError("Invalid or missing required arguments.")
+            raise ValueError(mark("Invalid or missing required arguments."))
         if effective_name == "current_time":
-            text = datetime.now().strftime("Local date and time: %d/%m/%Y %H:%M:%S")
+            text = datetime.now().strftime(translate("Local date and time: %d/%m/%Y %H:%M:%S"))
         elif effective_name == "calculate":
-            text = f"Result: {_calculate(arguments['expression'])}"
+            text = translate("Result: {value}").format(value=_calculate(arguments["expression"]))
         else:
-            raise ValueError(f"Unknown MCP tool: {name}")
+            raise ValueError(translate("Unknown MCP tool: {name}").format(name=name))
         LOG.info("MCP tool completed: %s", name)
         return {"content": [{"type": "text", "text": text}], "isError": False}
     except (KeyError, TypeError, SyntaxError, ValueError, ZeroDivisionError, OverflowError) as error:
@@ -98,7 +100,7 @@ def call_tool(name, arguments):
             raise RuntimeError(type(error).__name__) from None
         except RuntimeError:
             LOG.exception("MCP tool failed: %s", name)
-        return {"content": [{"type": "text", "text": f"MCP error: {error}"}], "isError": True}
+        return {"content": [{"type": "text", "text": translate("MCP error: {error}").format(error=translate(str(error)))}], "isError": True}
     except Exception:
         LOG.exception("Unexpected MCP tool failure: %s", name)
         raise

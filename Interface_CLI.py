@@ -3,6 +3,7 @@
 import os
 
 from colorama import Fore, Style
+from i18n import LANGUAGES, LANGUAGE_CHOICES, get_language, tr
 
 
 WIDTH = 76
@@ -33,73 +34,92 @@ def panel(title, lines, output=print):
 def show_main_menu(input_fn=input, output=print, clear_fn=clear_screen):
     clear_fn()
     panel(
-        "control console",
+        tr("control console"),
         [
-            "STATUS: SYSTEM READY",
+            tr("STATUS: SYSTEM READY"),
             "",
-            "[1] Start local chat",
-            "[2] System settings",
-            "[3] View or resume saved chats",
-            "[4] Local MCP and integrations",
-            "[5] Shut down Dragonic",
+            tr("[1] Start local chat"),
+            tr("[2] System settings"),
+            tr("[3] View or resume saved chats"),
+            tr("[4] Local MCP and integrations"),
+            tr("[5] Shut down Dragonic"),
+            tr("[6] Language / Idioma"),
         ],
         output,
     )
-    return input_fn("Select an option: ").strip()
+    return input_fn(tr("Select an option: ")).strip()
+
+
+def show_language_menu(input_fn=input, output=print, clear_fn=clear_screen):
+    clear_fn()
+    panel(
+        tr("Language / Idioma"),
+        [
+            tr("Current language: {language}").format(language=LANGUAGES[get_language()]),
+            "",
+            *(f"[{choice}] {LANGUAGES[code]}" for choice, code in LANGUAGE_CHOICES.items()),
+            tr("[0] Back"),
+        ],
+        output,
+    )
+    return input_fn(tr("Select an option: ")).strip()
+
+
+def _status(enabled):
+    return tr("ENABLED") if enabled else tr("DISABLED")
 
 
 def show_config(configuration, output=print):
     panel(
-        "editable settings",
+        tr("editable settings"),
         [
-            f"[1] System prompt: {configuration['system_prompt']}",
-            f"[2] Temperature: {configuration['temperature']}",
-            f"[3] Maximum tokens: {configuration['max_tokens']}",
-            f"[4] Model context (n_ctx): {configuration.get('n_ctx', 2048)}",
-            f"[5] Prompt history: {configuration.get('historico_max_mensagens', 10)} messages",
-            f"[6] Stop: {' | '.join(configuration['stop']) or '(none)'}",
-            f"[7] Echo: {'ENABLED' if configuration['echo'] else 'DISABLED'}",
-            f"[8] Backup: {'ENABLED' if configuration.get('backup_chats_habilitado', True) else 'DISABLED'}",
-            f"[9] Backup folder: {configuration.get('diretorio_backup_chats', 'backups_chats')}",
-            f"[10] GPU layers (Vulkan/CUDA): {configuration.get('n_gpu_layers', 0)} "
-            "(0 = CPU, -1 = all)",
-            "[B] Run model benchmark     [0] Back",
+            tr("[1] System prompt: {value}").format(value=configuration["system_prompt"]),
+            tr("[2] Temperature: {value}").format(value=configuration["temperature"]),
+            tr("[3] Maximum tokens: {value}").format(value=configuration["max_tokens"]),
+            tr("[4] Model context (n_ctx): {value}").format(value=configuration.get("n_ctx", 2048)),
+            tr("[5] Prompt history: {value} messages").format(value=configuration.get("historico_max_mensagens", 10)),
+            tr("[6] Stop: {value}").format(value=" | ".join(configuration["stop"]) or tr("(none)")),
+            tr("[7] Echo: {value}").format(value=_status(configuration["echo"])),
+            tr("[8] Backup: {value}").format(value=_status(configuration.get("backup_chats_habilitado", True))),
+            tr("[9] Backup folder: {value}").format(value=configuration.get("diretorio_backup_chats", "backups_chats")),
+            tr("[10] GPU layers (Vulkan/CUDA): {value} (0 = CPU, -1 = all)").format(value=configuration.get("n_gpu_layers", 0)),
+            tr("[B] Run model benchmark     [0] Back"),
         ],
         output,
     )
 
 
 def show_backups(summaries, output=print):
-    panel("saved chats", summaries or ["No chat backups found."], output)
+    panel(tr("saved chats"), summaries or [tr("No chat backups found.")], output)
 
 
 def show_conversation(messages, output=print):
     lines = []
     for message in messages[-12:]:
-        role = "You" if message.get("papel") == "usuario" else "Model"
+        role = tr("You") if message.get("papel") == "usuario" else tr("Model")
         text = message.get("conteudo", "").replace("\n", " ")
         lines.append(f"{role}: {text}")
-    panel("chat preview (last 12 messages)", lines or ["Empty conversation."], output)
+    panel(tr("chat preview (last 12 messages)"), lines or [tr("Empty conversation.")], output)
 
 
 def show_mcp(local_enabled, servers, folder, output=print):
     lines = [
-        f"Local MCP: {'ENABLED' if local_enabled else 'DISABLED'}",
-        f"Integrations folder: {folder}",
+        tr("Local MCP: {value}").format(value=_status(local_enabled)),
+        tr("Integrations folder: {folder}").format(folder=folder),
         "",
-        "[1] Toggle local MCP",
-        "[2] List external integrations",
-        "[3] Add stdio MCP server",
-        "[4] Remove integration",
-        "[5] Show folder path",
-        "[0] Back",
+        tr("[1] Toggle local MCP"),
+        tr("[2] List external integrations"),
+        tr("[3] Add stdio MCP server"),
+        tr("[4] Remove integration"),
+        tr("[5] Show folder path"),
+        tr("[0] Back"),
     ]
     lines.extend(
-        f"- {server['nome']} ({'active' if server.get('habilitado', True) else 'inactive'})"
+        f"- {server['nome']} ({tr('active') if server.get('habilitado', True) else tr('inactive')})"
         for server in servers
     )
-    panel("MCP and integrations", lines, output)
+    panel(tr("MCP and integrations"), lines, output)
 
 
 def show_message(message, output=print):
-    panel("system message", [message], output)
+    panel(tr("system message"), [message], output)

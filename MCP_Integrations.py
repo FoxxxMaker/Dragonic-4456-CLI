@@ -1,5 +1,6 @@
 """Local registry of external stdio MCP servers."""
 
+from i18n import tr
 import json
 from pathlib import Path
 
@@ -32,10 +33,10 @@ def save_servers(servers):
 def add_server(name, command, arguments):
     name, command = name.strip(), command.strip()
     if not name or not command:
-        raise ValueError("Name and command are required.")
+        raise ValueError(tr("Name and command are required."))
     servers = list_servers()
     if any(server["nome"].lower() == name.lower() for server in servers):
-        raise ValueError("An integration with this name already exists.")
+        raise ValueError(tr("An integration with this name already exists."))
     servers.append({"nome": name, "comando": command, "argumentos": arguments, "habilitado": True})
     save_servers(servers)
 
@@ -44,5 +45,5 @@ def remove_server(name):
     servers = list_servers()
     remaining = [server for server in servers if server["nome"].lower() != name.lower()]
     if len(remaining) == len(servers):
-        raise ValueError("Integration not found.")
+        raise ValueError(tr("Integration not found."))
     save_servers(remaining)

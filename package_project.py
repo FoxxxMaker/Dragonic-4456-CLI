@@ -17,9 +17,10 @@ ROOT_FILES = {
     "Backup_Chat.py", "Benchmark.py", "Model_Loader.py", "Chat.py", "Chat_History.py",
     "Check_Size.py", "Config.json", "Diagnostics.py", "package_project.py", "Interface_CLI.py",
     "LICENSE", "Main.py", "MCP_Integrations.py", "MCP_Local.py", "README.md",
-    "install_linux.sh", "install_windows.ps1", "requirements.txt", "Commands.json"
+    "install_linux.sh", "install_windows.ps1", "requirements.txt", "Commands.json", "i18n.py"
 }
 DISTRIBUTION_CONFIG = {
+    "language": "en_US",
     "system_prompt": "System: You are a helpful, polite, and intelligent assistant. Respond naturally in English. Do not repeat phrases unnecessarily. Do not generate random symbols. Be clear and friendly.",
     "system_prompt_erro_mcp": "Explain the error, its cause, and a solution concisely.",
     "max_tokens": 80,
@@ -42,6 +43,7 @@ def _project_files():
         if (
             (len(relative.parts) == 1 and relative.name in ROOT_FILES)
             or (relative.parts[0] in {"docs", "tests"} and len(relative.parts) > 1)
+            or (relative.parts[0] == "locales" and relative.suffix in {".po", ".mo", ".md"})
             or relative.as_posix() in {"MCP_Servers/README.md", "Models/README.md", "Templates/README.md"}
         ) and _is_allowed(relative):
             paths.append(relative.as_posix())
