@@ -30,7 +30,7 @@ Depois, coloque um modelo `.gguf` em `Models/` e execute:
 .\.venv\Scripts\python.exe Main.py
 ```
 
-O modo padrão utiliza CPU. Para instalar GPU AMD/Intel/Vulkan, execute `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend Vulkan`; para uma NVIDIA, use `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CUDA -CudaVersion cu124`. `-Backend Auto` detecta NVIDIA primeiro e Vulkan em seguida. Depois, no console, abra `2` e ajuste `Camadas na GPU (Vulkan/CUDA)` para `-1` (todas) ou para a quantidade que couber na VRAM. Consulte [Instalação](docs/Instalação.md) para diagnóstico de erros.
+O modo padrão utiliza CPU. Para instalar GPU AMD/Intel/Vulkan, execute `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend Vulkan`; para uma NVIDIA, use `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CUDA -CudaVersion cu124`. `-Backend Auto` detecta NVIDIA primeiro e Vulkan em seguida. Depois, no console, abra `2` e ajuste `Camadas na GPU (Vulkan/CUDA)` para `-1` (todas) ou para a quantidade que couber na VRAM. Consulte [Instalação](docs/Installation.md) para diagnóstico de erros.
 
 ## Linux
 
@@ -46,13 +46,13 @@ Opções disponíveis: `./install_linux.sh --backend vulkan` e `./install_linux.
 
 ## Diagnóstico e pacote de distribuição
 
-Para exportar um relatório local de sistema e dependências, execute `python Diagnostico.py --output diagnostico.json`. O relatório não inclui conversas, credenciais nem telemetria.
+Para exportar um relatório local de sistema e dependências, execute `python Diagnostics.py --output diagnostics.json`. O relatório não inclui conversas, credenciais nem telemetria.
 
 Ao iniciar `Main.py`, o aplicativo grava eventos e erros em `logs/dragonic.log`. O arquivo gira ao atingir 1 MB e mantém até três cópias anteriores. Se a pasta não puder ser criada, os erros aparecem no terminal. Para relatar uma falha no Beta, envie o trecho relevante do log e o diagnóstico. Revise o log antes de compartilhar: mensagens de exceção produzidas por dependências podem conter dados sensíveis. O aplicativo não registra perguntas nem respostas deliberadamente.
 
 O log inclui inicialização e encerramento do processo, falhas de importação de dependências, medidas e falhas do benchmark e execução e falhas das ferramentas MCP locais. O encerramento é registrado também quando uma exceção termina o programa; interrupções forçadas do processo podem impedir esse registro.
 
-Para gerar um ZIP reproduzível com código, documentação, licença, instaladores e testes, use `python empacotar.py`. Ambientes, caches, modelos GGUF e backups locais são excluídos.
+Para gerar um ZIP reproduzível com código, documentação, licença, instaladores e testes, use `python package_project.py`. Ambientes, caches, modelos GGUF e backups locais são excluídos.
 
 ## Configuração
 
@@ -81,10 +81,10 @@ A opção `4` do console abre a tela de MCP: nela é possível ativar/desativar 
 
 ## Documentação
 
-- [Instalação](docs/Instalação.md)
-- [Uso](docs/Uso.md)
-- [Modelos GGUF](docs/Modelos)
-- [Configuração](docs/Configuração.md)
+- [Instalação](docs/Installation.md)
+- [Uso](docs/Usage.md)
+- [Modelos GGUF](docs/Models.md)
+- [Configuração](docs/Configuration.md)
 - [Roadmap](docs/roadmap.md)
 
 ## Tecnologias e licença

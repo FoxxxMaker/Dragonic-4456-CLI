@@ -14,10 +14,10 @@ EXCLUDED_COMPONENTS = {
 EXCLUDED_NAMES = {"servidores.json", ".env", ".env.local", "Config.local.json"}
 EXCLUDED_SUFFIXES = {".gguf", ".bin", ".pyc", ".pyo", ".log", ".tmp", ".pem", ".key"}
 ROOT_FILES = {
-    "Backup_Chat.py", "Benchmark.py", "Carregar_Modelo.py", "Chat.py", "Chat_Historico.py",
-    "Checar_Tamanho.py", "Config.json", "Diagnostico.py", "empacotar.py", "Interface_CLI.py",
-    "LICENSE", "Main.py", "MCP_Integracoes.py", "MCP_Local.py", "README.md",
-    "install_linux.sh", "install_windows.ps1", "requirements.txt", "Comandos.json"
+    "Backup_Chat.py", "Benchmark.py", "Model_Loader.py", "Chat.py", "Chat_History.py",
+    "Check_Size.py", "Config.json", "Diagnostics.py", "package_project.py", "Interface_CLI.py",
+    "LICENSE", "Main.py", "MCP_Integrations.py", "MCP_Local.py", "README.md",
+    "install_linux.sh", "install_windows.ps1", "requirements.txt", "Commands.json"
 }
 DISTRIBUTION_CONFIG = {
     "system_prompt": "System: You are a helpful, polite, and intelligent assistant. Respond naturally in English. Do not repeat phrases unnecessarily. Do not generate random symbols. Be clear and friendly.",

@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import Backup_Chat
 import Chat
-import Diagnostico
-import empacotar
+import Diagnostics
+import package_project
 
 
 class ChatModel:
@@ -119,21 +119,21 @@ class PackageAndDiagnosticsTests(unittest.TestCase):
     def test_zip_includes_models_folder_without_gguf(self):
         with tempfile.TemporaryDirectory() as folder:
             destination = Path(folder) / "pacote.zip"
-            empacotar.create_package(destination)
+            package_project.create_package(destination)
             with zipfile.ZipFile(destination) as package:
                 names = package.namelist()
         self.assertIn("Dragonic-4456-CLI/Models/README.md", names)
         self.assertFalse(any(name.endswith(".gguf") for name in names))
 
     def test_linux_uses_cpuinfo_and_fallback(self):
-        with patch.object(Diagnostico.platform, "system", return_value="Linux"), \
-             patch.object(Diagnostico.Path, "read_text", return_value="processor : 0\nmodel name : CPU de teste\n"):
-            self.assertEqual(Diagnostico._processor_name(), "CPU de teste")
-        with patch.object(Diagnostico.platform, "system", return_value="Linux"), \
-             patch.object(Diagnostico.Path, "read_text", side_effect=OSError), \
-             patch.object(Diagnostico.platform, "processor", return_value=""), \
-             patch.object(Diagnostico.platform, "machine", return_value="x86_64"):
-            self.assertEqual(Diagnostico._processor_name(), "x86_64")
+        with patch.object(Diagnostics.platform, "system", return_value="Linux"), \
+             patch.object(Diagnostics.Path, "read_text", return_value="processor : 0\nmodel name : CPU de teste\n"):
+            self.assertEqual(Diagnostics._processor_name(), "CPU de teste")
+        with patch.object(Diagnostics.platform, "system", return_value="Linux"), \
+             patch.object(Diagnostics.Path, "read_text", side_effect=OSError), \
+             patch.object(Diagnostics.platform, "processor", return_value=""), \
+             patch.object(Diagnostics.platform, "machine", return_value="x86_64"):
+            self.assertEqual(Diagnostics._processor_name(), "x86_64")
 
 
 if __name__ == "__main__":

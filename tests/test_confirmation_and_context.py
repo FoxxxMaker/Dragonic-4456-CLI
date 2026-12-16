@@ -3,12 +3,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import Carregar_Modelo as MODEL_LOADER
+import Model_Loader as MODEL_LOADER
 import Chat
-import Checar_Tamanho as RESOURCE_CHECKS
-import Diagnostico
+import Check_Size as RESOURCE_CHECKS
+import Diagnostics
 import Main
-from test_revisao_tecnica import ChatModel
+from test_technical_review import ChatModel
 
 
 class ConfirmationTests(unittest.TestCase):
@@ -61,8 +61,8 @@ class ConfirmationTests(unittest.TestCase):
                                            (None, None, -1, False)):
             with self.subTest(ram=ram, vram=vram, layers=layers), \
                  patch.object(RESOURCE_CHECKS.os, 'stat', return_value=SimpleNamespace(st_size=100)), \
-                 patch.object(Diagnostico, '_memory_bytes', return_value=ram), \
-                 patch.object(Diagnostico, '_gpu_nvidia', return_value=[{
+                 patch.object(Diagnostics, '_memory_bytes', return_value=ram), \
+                 patch.object(Diagnostics, '_gpu_nvidia', return_value=[{
                      'nome': 'GPU', 'vram_disponivel_bytes': vram} ]):
                 self.assertIs(RESOURCE_CHECKS.check_resources('modelo', 2048, layers, output=lambda _: None), expected)
 

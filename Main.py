@@ -42,11 +42,11 @@ try:
 
     import Backup_Chat as BACKUP
     import Benchmark
-    import Carregar_Modelo as MODEL_LOADER
+    import Model_Loader as MODEL_LOADER
     import Chat as CHAT
-    import Checar_Tamanho as RESOURCE_CHECKS
+    import Check_Size as RESOURCE_CHECKS
     import Interface_CLI as INTERFACE
-    import MCP_Integracoes as MCP_INTEGRATIONS
+    import MCP_Integrations as MCP_INTEGRATIONS
 except Exception:
     logging.getLogger("dragonic.main").exception("Failed to import Dragonic dependencies")
     raise

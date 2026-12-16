@@ -34,7 +34,7 @@ Edite [Config.json](../../Config.json) antes de abrir o programa:
 
 O arquivo permite adaptar o tom e o tamanho das respostas sem mexer no código
 fonte. Para detalhes de cada opção, veja a página de
-[configuração](../Configuração.md).
+[configuração](../Configuration.md).
 
 ## Como usar
 
