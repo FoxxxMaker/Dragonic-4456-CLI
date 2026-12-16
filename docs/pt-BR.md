@@ -1,4 +1,4 @@
-# Dragonic 4456 CLI — primeira Beta Linux
+# Dragonic 4456 CLI — V4.0.0 BETA
 
 [English (US)](../README.md)
 
