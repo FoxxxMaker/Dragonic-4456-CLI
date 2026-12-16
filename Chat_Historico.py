@@ -6,95 +6,95 @@ that calls these functions.
 """
 
 
-def adicionar_turno(historico, pergunta, resposta):
+def add_turn(history, question, response):
     """Add a conversation turn (question and answer) to the history."""
-    historico.extend((
-        {"papel": "usuario", "conteudo": pergunta},
-        {"papel": "assistente", "conteudo": resposta},
+    history.extend((
+        {"papel": "usuario", "conteudo": question},
+        {"papel": "assistente", "conteudo": response},
     ))
 
 
-def VerificadorLimiteTurnos(historico, limite_turnos):
+def trim_history_turns(history, turn_limit):
     """Remove the oldest turns when history exceeds the turn limit."""
-    if limite_turnos is None:
+    if turn_limit is None:
         return
-    if limite_turnos <= 0:
-        historico.clear()
+    if turn_limit <= 0:
+        history.clear()
         return
 
-    if len(historico) <= limite_turnos * 2:
+    if len(history) <= turn_limit * 2:
         return
     # Old backups may contain orphaned messages. When trimming history,
     # keep only complete turns so questions and answers remain together.
-    pares = []
-    indice = 0
-    while indice < len(historico) - 1:
+    pairs = []
+    index = 0
+    while index < len(history) - 1:
         if (
-            historico[indice].get("papel") == "usuario"
-            and historico[indice + 1].get("papel") == "assistente"
+            history[index].get("papel") == "usuario"
+            and history[index + 1].get("papel") == "assistente"
         ):
-            pares.append((historico[indice], historico[indice + 1]))
-            indice += 2
+            pairs.append((history[index], history[index + 1]))
+            index += 2
         else:
-            indice += 1
-    pares = pares[-limite_turnos:]
-    historico[:] = [mensagem for par in pares for mensagem in par]
+            index += 1
+    pairs = pairs[-turn_limit:]
+    history[:] = [message for pair in pairs for message in pair]
 
 
-def criar_historico():
+def create_history():
     """Create an empty message list for a new chat."""
     return []
 
 
-def adicionar_mensagem(historico, papel, conteudo, limite_mensagens):
+def add_message(history, role, content, message_limit):
     """Add a message and retain only the specified number of messages."""
-    if limite_mensagens == 0:
-        historico.clear()
+    if message_limit == 0:
+        history.clear()
         return
-    historico.append({"papel": papel, "conteudo": conteudo})
+    history.append({"papel": role, "conteudo": content})
 
-    if limite_mensagens is not None:
-        del historico[:-limite_mensagens]
+    if message_limit is not None:
+        del history[:-message_limit]
 
 
-def montar_prompt(system_prompt, historico, pergunta_atual):
-    papeis = {
+def build_prompt(system_prompt, history, current_question):
+    roles = {
         "usuario": "User",
         "assistente": "Assistant"
     }
 
-    linhas = [system_prompt]
+    lines = [system_prompt]
 
-    for mensagem in historico:
-        papel = papeis[mensagem["papel"]]
-        linhas.append(f"{papel}: {mensagem['conteudo']}")
+    for message in history:
+        role = roles[message["papel"]]
+        lines.append(f"{role}: {message['conteudo']}")
 
-    linhas.append(f"User: {pergunta_atual}")
-    linhas.append("Assistant:")
+    lines.append(f"User: {current_question}")
+    lines.append("Assistant:")
 
-    return "\n\n".join(linhas)
+    return "\n\n".join(lines)
 
-def montar_mensagens(system_prompt, historico, pergunta_atual):
+def build_messages(system_prompt, history, current_question):
     """Convert history into structured messages."""
 
-    papeis = {
+    roles = {
         "usuario": "user",
         "assistente": "assistant"
     }
 
-    mensagens = [
+    messages = [
         {"role": "system", "content": system_prompt}
     ]
 
-    for mensagem in historico:
-        mensagens.append({
-            "role": papeis[mensagem["papel"]],
-            "content": mensagem["conteudo"]
+    for message in history:
+        messages.append({
+            "role": roles[message["papel"]],
+            "content": message["conteudo"]
         })
 
-    mensagens.append({
+    messages.append({
         "role": "user",
-        "content": pergunta_atual
+        "content": current_question
     })
 
-    return mensagens
+    return messages

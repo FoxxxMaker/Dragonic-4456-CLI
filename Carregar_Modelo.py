@@ -1,15 +1,15 @@
 import subprocess
 from pathlib import Path
 
-from Checar_Tamanho import verificar_recursos
+from Checar_Tamanho import check_resources
 
 TEMPLATES = Path(__file__).resolve().parent / "Templates"
 
 
-def detectar_nvidia(executar=subprocess.run):
+def detect_nvidia(run=subprocess.run):
     """Return the NVIDIA GPU detected by the driver, or None if unavailable."""
     try:
-        resultado = executar(
+        result = run(
             ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
             capture_output=True,
             text=True,
@@ -17,12 +17,12 @@ def detectar_nvidia(executar=subprocess.run):
         )
     except OSError:
         return None
-    if resultado.returncode != 0:
+    if result.returncode != 0:
         return None
-    return resultado.stdout.strip() or None
+    return result.stdout.strip() or None
 
 
-def gpu_disponivel():
+def gpu_available():
     """Report whether the current llama.cpp wheel was built with GPU offloading."""
     try:
         from llama_cpp import llama_supports_gpu_offload
@@ -31,70 +31,70 @@ def gpu_disponivel():
     return bool(llama_supports_gpu_offload())
 
 
-def template_integrado(modelo):
-    metadados = getattr(modelo, "metadata", {}) or {}
-    for chave in ("tokenizer.chat_template", "tokenizer.chat_template.default"):
-        valor = metadados.get(chave)
-        if isinstance(valor, str) and valor.strip():
-            return valor
+def embedded_template(model):
+    metadata = getattr(model, "metadata", {}) or {}
+    for key in ("tokenizer.chat_template", "tokenizer.chat_template.default"):
+        value = metadata.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
     return None
 
 
-def criar_formatador(modelo, template):
+def create_formatter(model, template):
     from llama_cpp.llama_chat_format import Jinja2ChatFormatter
 
-    def token(nome):
-        indice = getattr(modelo, nome, lambda: -1)()
-        interno = getattr(modelo, "_model", None)
-        return interno.token_get_text(indice) if interno is not None and indice >= 0 else ""
+    def token(name):
+        index = getattr(model, name, lambda: -1)()
+        internal = getattr(model, "_model", None)
+        return internal.token_get_text(index) if internal is not None and index >= 0 else ""
 
     return Jinja2ChatFormatter(template=template, bos_token=token("token_bos"),
-                               eos_token=token("token_eos"), stop_token_ids=[getattr(modelo, "token_eos", lambda: -1)()])
+                               eos_token=token("token_eos"), stop_token_ids=[getattr(model, "token_eos", lambda: -1)()])
 
 
-def configurar_template(modelo, caminho):
-    template = template_integrado(modelo)
+def configure_template(model, path):
+    template = embedded_template(model)
     if template is None:
-        externo = TEMPLATES / (Path(caminho).stem + ".jinja")
-        if not externo.is_file():
+        external = TEMPLATES / (Path(path).stem + ".jinja")
+        if not external.is_file():
             return
-        template = externo.read_text(encoding="utf-8-sig")
+        template = external.read_text(encoding="utf-8-sig")
         if not template.strip():
-            raise ValueError(f"Empty chat template: {externo.name}")
+            raise ValueError(f"Empty chat template: {external.name}")
     try:
-        formatador = criar_formatador(modelo, template)
-    except Exception as erro:
-        raise ValueError(f"Invalid chat template: {erro}") from erro
-    modelo.chat_handler = formatador.to_chat_handler()
-    modelo._dragonic_formatador = formatador
+        formatter = create_formatter(model, template)
+    except Exception as error:
+        raise ValueError(f"Invalid chat template: {error}") from error
+    model.chat_handler = formatter.to_chat_handler()
+    model._dragonic_formatter = formatter
 
 
-def carregar_modelo(caminho, n_ctx=2048, n_gpu_layers=0):
+def load_model(path, n_ctx=2048, n_gpu_layers=0):
     # Import the native dependency only when a model is actually used.
     # This lets selection functions and tests run without initializing llama.cpp.
     from llama_cpp import Llama
 
-    if n_gpu_layers and not gpu_disponivel():
+    if n_gpu_layers and not gpu_available():
         raise RuntimeError(
             "GPU acceleration was selected, but the current llama-cpp-python build is CPU-only. "
             "Run install_windows.ps1 -Backend Vulkan or -Backend CUDA."
         )
 
-    if verificar_recursos(caminho, n_ctx, n_gpu_layers):
+    if check_resources(path, n_ctx, n_gpu_layers):
         try:
-            resposta = input("Resources may be insufficient. Continue? [y/N]:")
+            response = input("Resources may be insufficient. Continue? [y/N]:")
         except (EOFError, KeyboardInterrupt):
             return None
-        if resposta.strip().lower() not in ("y", "s"):
+        if response.strip().lower() not in ("y", "s"):
             return None
     llm = Llama(
-        model_path=str(caminho),
+        model_path=str(path),
         n_ctx=n_ctx,
         n_gpu_layers=n_gpu_layers,
         verbose=False,
     )
     try:
-        configurar_template(llm, caminho)
+        configure_template(llm, path)
     except Exception:
         llm.close()
         raise

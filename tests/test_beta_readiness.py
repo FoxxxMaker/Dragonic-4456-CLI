@@ -13,98 +13,98 @@ import Diagnostico
 import empacotar
 
 
-class ConfiguracaoTests(unittest.TestCase):
-    def test_valores_invalidos_revertem_apenas_para_padrao(self):
-        configuracao = Chat.validar_configuracao({
+class ConfigurationTests(unittest.TestCase):
+    def test_only_invalid_values_revert_to_defaults(self):
+        configuration = Chat.validate_config({
             "max_tokens": True,
             "temperature": "muito",
             "stop": [None],
             "echo": "sim",
             "n_ctx": 128,
         })
-        self.assertEqual(configuracao["max_tokens"], Chat.PADROES_CONFIG["max_tokens"])
-        self.assertEqual(configuracao["temperature"], Chat.PADROES_CONFIG["temperature"])
-        self.assertEqual(configuracao["stop"], Chat.PADROES_CONFIG["stop"])
-        self.assertIs(configuracao["echo"], False)
+        self.assertEqual(configuration["max_tokens"], Chat.DEFAULT_CONFIG["max_tokens"])
+        self.assertEqual(configuration["temperature"], Chat.DEFAULT_CONFIG["temperature"])
+        self.assertEqual(configuration["stop"], Chat.DEFAULT_CONFIG["stop"])
+        self.assertIs(configuration["echo"], False)
 
-    def test_chaves_desconhecidas_nao_sao_aplicadas(self):
-        self.assertNotIn("segredo", Chat.validar_configuracao({"segredo": "x"}))
+    def test_unknown_keys_are_not_applied(self):
+        self.assertNotIn("segredo", Chat.validate_config({"segredo": "x"}))
 
-    def test_configuracao_json_invalida_retorna_padrao(self):
-        original = Chat.CAMINHO_CONFIGURACAO
-        with tempfile.TemporaryDirectory() as pasta:
-            Chat.CAMINHO_CONFIGURACAO = Path(pasta) / "Config.json"
-            Chat.CAMINHO_CONFIGURACAO.write_text("[inválido]", encoding="utf-8")
+    def test_invalid_json_config_returns_defaults(self):
+        original = Chat.CONFIG_PATH
+        with tempfile.TemporaryDirectory() as folder:
+            Chat.CONFIG_PATH = Path(folder) / "Config.json"
+            Chat.CONFIG_PATH.write_text("[inválido]", encoding="utf-8")
             try:
-                configuracao = Chat._carregar_configuracao()
+                configuration = Chat._load_config()
             finally:
-                Chat.CAMINHO_CONFIGURACAO = original
-        self.assertEqual(configuracao, Chat.PADROES_CONFIG)
+                Chat.CONFIG_PATH = original
+        self.assertEqual(configuration, Chat.DEFAULT_CONFIG)
 
 
 class ChatTemplateTests(unittest.TestCase):
-    def test_prefere_template_do_metadado_gguf_e_refaz_resposta_mcp(self):
-        class Modelo:
+    def test_prefers_gguf_metadata_template_and_generates_mcp_followup(self):
+        class Model:
             metadata = {"tokenizer.chat_template": "{{ messages }}"}
 
             def __init__(self):
-                self.chamadas = []
+                self.calls = []
 
             def create_chat_completion(self, **kwargs):
-                self.chamadas.append(kwargs["messages"])
-                texto = '<mcp>{"name":"calcular","arguments":{"expressao":"2+2"}}</mcp>' if len(self.chamadas) == 1 else "Resultado 4"
-                return {"choices": [{"message": {"content": texto}}]}
+                self.calls.append(kwargs["messages"])
+                text = '<mcp>{"name":"calcular","arguments":{"expressao":"2+2"}}</mcp>' if len(self.calls) == 1 else "Resultado 4"
+                return {"choices": [{"message": {"content": text}}]}
 
-        modelo = Modelo()
+        model = Model()
         original = Chat.config
         Chat.config = {**original, "max_tokens": 20, "temperature": 0.0}
         try:
-            resultado = Chat.gerar_resposta_chat(
-                modelo, [{"role": "user", "content": "calcule"}], True
+            result = Chat.generate_chat_response(
+                model, [{"role": "user", "content": "calcule"}], True
             )
         finally:
             Chat.config = original
-        self.assertEqual(resultado, "Resultado 4")
-        self.assertIn("Result of MCP tool calcular", modelo.chamadas[1][-1]["content"])
-        self.assertEqual(modelo.chamadas[1][-1]["role"], "user")
+        self.assertEqual(result, "Resultado 4")
+        self.assertIn("Result of MCP tool calcular", model.calls[1][-1]["content"])
+        self.assertEqual(model.calls[1][-1]["role"], "user")
 
-    def test_chat_usa_template_metadado_e_persiste_resposta(self):
-        class Modelo:
+    def test_chat_uses_metadata_template_and_saves_response(self):
+        class Model:
             metadata = {"tokenizer.chat_template": "template gguf"}
 
             def __init__(self):
-                self.mensagens = []
+                self.messages = []
 
-            def tokenize(self, texto, add_bos=False, special=False):
-                return list(texto)
+            def tokenize(self, text, add_bos=False, special=False):
+                return list(text)
 
             def create_chat_completion(self, **kwargs):
-                self.mensagens.append(kwargs["messages"])
+                self.messages.append(kwargs["messages"])
                 return {"choices": [{"message": {"content": "Resposta do template"}}]}
 
-        modelo = Modelo()
+        model = Model()
         original = Chat.config
         Chat.config = {**original, "backup_chats_habilitado": False, "mcp_local_habilitado": False}
-        entrada = iter(["pergunta", "sair"])
-        saidas = []
+        input_fn = iter(["pergunta", "sair"])
+        outputs = []
         try:
-            Chat.chat(modelo, entrada=lambda _: next(entrada), saida=saidas.append)
+            Chat.chat(model, input_fn=lambda _: next(input_fn), output=outputs.append)
         finally:
             Chat.config = original
-        self.assertEqual(modelo.mensagens[0][-1], {"role": "user", "content": "pergunta"})
-        self.assertIn("Model: Resposta do template", saidas)
+        self.assertEqual(model.messages[0][-1], {"role": "user", "content": "pergunta"})
+        self.assertIn("Model: Resposta do template", outputs)
 
-    def test_contagem_real_de_tokens_e_usada_quando_disponivel(self):
-        class Modelo:
-            def tokenize(self, texto, add_bos=False):
+    def test_real_token_count_used_when_available(self):
+        class Model:
+            def tokenize(self, text, add_bos=False):
                 return [1] * 50
 
-        self.assertEqual(Chat._contar_tokens(Modelo(), "curto"), 50)
+        self.assertEqual(Chat._count_tokens(Model(), "curto"), 50)
 
 
-class HistoricoTurnoTests(unittest.TestCase):
-    def test_limite_descarta_turnos_inteiros(self):
-        historico = [
+class HistoryTurnTests(unittest.TestCase):
+    def test_limit_discards_complete_turns(self):
+        history = [
             {"papel": "usuario", "conteudo": "q1"},
             {"papel": "assistente", "conteudo": "a1"},
             {"papel": "usuario", "conteudo": "q2"},
@@ -112,62 +112,62 @@ class HistoricoTurnoTests(unittest.TestCase):
             {"papel": "usuario", "conteudo": "q3"},
             {"papel": "assistente", "conteudo": "a3"},
         ]
-        Chat_Historico.VerificadorLimiteTurnos(historico, 2)
-        self.assertEqual([m["conteudo"] for m in historico], ["q2", "a2", "q3", "a3"])
+        Chat_Historico.trim_history_turns(history, 2)
+        self.assertEqual([m["conteudo"] for m in history], ["q2", "a2", "q3", "a3"])
 
 
-class DiagnosticoTests(unittest.TestCase):
-    def test_relatorio_nao_contem_conversas_ou_credenciais(self):
+class DiagnosticTests(unittest.TestCase):
+    def test_report_excludes_conversations_and_credentials(self):
         with patch.object(Diagnostico, "_gpu_nvidia", return_value=[]):
-            relatorio = Diagnostico.gerar_relatorio()
-        serializado = json.dumps(relatorio)
-        for campo in ("conversa", "credential", "senha", "token"):
-            self.assertNotIn(campo, serializado.lower())
-        self.assertIn("ram_total_bytes", relatorio)
+            report = Diagnostico.generate_report()
+        serialized = json.dumps(report)
+        for field in ("conversa", "credential", "senha", "token"):
+            self.assertNotIn(field, serialized.lower())
+        self.assertIn("ram_total_bytes", report)
 
-    def test_exportacao_escreve_json_valido(self):
-        with tempfile.TemporaryDirectory() as pasta:
-            destino = Path(pasta) / "relatorio.json"
-            with patch.object(Diagnostico, "gerar_relatorio", return_value={"ok": True}):
-                Diagnostico.main(["--output", str(destino)])
-            self.assertEqual(json.loads(destino.read_text(encoding="utf-8")), {"ok": True})
-
-
-class EmpacotamentoTests(unittest.TestCase):
-    def test_pacote_exclui_dados_locais_e_e_reproduzivel(self):
-        with tempfile.TemporaryDirectory() as pasta:
-            primeiro = Path(pasta) / "primeiro.zip"
-            segundo = Path(pasta) / "segundo.zip"
-            empacotar.criar_pacote(primeiro)
-            empacotar.criar_pacote(segundo)
-            self.assertEqual(primeiro.read_bytes(), segundo.read_bytes())
-            with zipfile.ZipFile(primeiro) as pacote:
-                nomes = pacote.namelist()
-            self.assertIn("Dragonic-4456-CLI/install_linux.sh", nomes)
-            self.assertIn("Dragonic-4456-CLI/install_windows.ps1", nomes)
-            self.assertIn("Dragonic-4456-CLI/tests/test_beta_readiness.py", nomes)
-            self.assertFalse(any(".git/" in nome or "backups_chats/" in nome for nome in nomes))
-            self.assertFalse(any(nome.endswith(".gguf") for nome in nomes))
-            self.assertFalse(any(nome.endswith("servidores.json") or "/.aws/" in nome for nome in nomes))
-            with zipfile.ZipFile(primeiro) as pacote:
-                config = json.loads(pacote.read("Dragonic-4456-CLI/Config.json"))
-            self.assertEqual(config["system_prompt"], empacotar.CONFIG_DISTRIBUICAO["system_prompt"])
+    def test_export_writes_valid_json(self):
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / "relatorio.json"
+            with patch.object(Diagnostico, "generate_report", return_value={"ok": True}):
+                Diagnostico.main(["--output", str(destination)])
+            self.assertEqual(json.loads(destination.read_text(encoding="utf-8")), {"ok": True})
 
 
-class InstaladorLinuxTests(unittest.TestCase):
-    def test_ajuda_nao_instala_nem_modifica_ambiente(self):
-        instalador = Path(__file__).resolve().parents[1] / "install_linux.sh"
-        resultado = subprocess.run(["bash", str(instalador), "--help"], capture_output=True, text=True)
-        self.assertEqual(resultado.returncode, 0)
-        self.assertIn("cpu|vulkan|cuda", resultado.stdout)
+class PackagingTests(unittest.TestCase):
+    def test_package_excludes_local_data_and_is_reproducible(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = Path(folder) / "primeiro.zip"
+            second = Path(folder) / "segundo.zip"
+            empacotar.create_package(first)
+            empacotar.create_package(second)
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            with zipfile.ZipFile(first) as package:
+                names = package.namelist()
+            self.assertIn("Dragonic-4456-CLI/install_linux.sh", names)
+            self.assertIn("Dragonic-4456-CLI/install_windows.ps1", names)
+            self.assertIn("Dragonic-4456-CLI/tests/test_beta_readiness.py", names)
+            self.assertFalse(any(".git/" in name or "backups_chats/" in name for name in names))
+            self.assertFalse(any(name.endswith(".gguf") for name in names))
+            self.assertFalse(any(name.endswith("servidores.json") or "/.aws/" in name for name in names))
+            with zipfile.ZipFile(first) as package:
+                config = json.loads(package.read("Dragonic-4456-CLI/Config.json"))
+            self.assertEqual(config["system_prompt"], empacotar.DISTRIBUTION_CONFIG["system_prompt"])
 
-    def test_backend_desconhecido_e_rejeitado(self):
-        instalador = Path(__file__).resolve().parents[1] / "install_linux.sh"
-        resultado = subprocess.run(
-            ["bash", str(instalador), "--backend", "other"], capture_output=True, text=True
+
+class LinuxInstallerTests(unittest.TestCase):
+    def test_help_does_not_install_or_modify_environment(self):
+        installer = Path(__file__).resolve().parents[1] / "install_linux.sh"
+        result = subprocess.run(["bash", str(installer), "--help"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("cpu|vulkan|cuda", result.stdout)
+
+    def test_unknown_backend_is_rejected(self):
+        installer = Path(__file__).resolve().parents[1] / "install_linux.sh"
+        result = subprocess.run(
+            ["bash", str(installer), "--backend", "other"], capture_output=True, text=True
         )
-        self.assertEqual(resultado.returncode, 2)
-        self.assertIn("Invalid backend", resultado.stderr)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Invalid backend", result.stderr)
 
 
 if __name__ == "__main__":

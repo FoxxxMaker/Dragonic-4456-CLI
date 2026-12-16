@@ -6,20 +6,20 @@ import zipfile
 from pathlib import Path
 
 
-RAIZ = Path(__file__).resolve().parent
-EXCLUIR_COMPONENTES = {
+ROOT = Path(__file__).resolve().parent
+EXCLUDED_COMPONENTS = {
     ".git", ".venv", "venv", "env", "__pycache__", ".pytest_cache", ".mypy_cache",
     "backups_chats", "dist", "build", ".aws", ".codex", ".agents",
 }
-EXCLUIR_NOMES = {"servidores.json", ".env", ".env.local", "Config.local.json"}
-EXCLUIR_SUFIXOS = {".gguf", ".bin", ".pyc", ".pyo", ".log", ".tmp", ".pem", ".key"}
-ARQUIVOS_RAIZ = {
+EXCLUDED_NAMES = {"servidores.json", ".env", ".env.local", "Config.local.json"}
+EXCLUDED_SUFFIXES = {".gguf", ".bin", ".pyc", ".pyo", ".log", ".tmp", ".pem", ".key"}
+ROOT_FILES = {
     "Backup_Chat.py", "Benchmark.py", "Carregar_Modelo.py", "Chat.py", "Chat_Historico.py",
     "Checar_Tamanho.py", "Config.json", "Diagnostico.py", "empacotar.py", "Interface_CLI.py",
     "LICENSE", "Main.py", "MCP_Integracoes.py", "MCP_Local.py", "README.md",
     "install_linux.sh", "install_windows.ps1", "requirements.txt", "Comandos.json"
 }
-CONFIG_DISTRIBUICAO = {
+DISTRIBUTION_CONFIG = {
     "system_prompt": "System: You are a helpful, polite, and intelligent assistant. Respond naturally in English. Do not repeat phrases unnecessarily. Do not generate random symbols. Be clear and friendly.",
     "system_prompt_erro_mcp": "Explain the error, its cause, and a solution concisely.",
     "max_tokens": 80,
@@ -33,57 +33,57 @@ CONFIG_DISTRIBUICAO = {
 }
 
 
-def _arquivos_do_projeto():
-    caminhos = []
-    for caminho in RAIZ.rglob("*"):
-        if not caminho.is_file():
+def _project_files():
+    paths = []
+    for path in ROOT.rglob("*"):
+        if not path.is_file():
             continue
-        relativo = caminho.relative_to(RAIZ)
+        relative = path.relative_to(ROOT)
         if (
-            (len(relativo.parts) == 1 and relativo.name in ARQUIVOS_RAIZ)
-            or (relativo.parts[0] in {"docs", "tests"} and len(relativo.parts) > 1)
-            or relativo.as_posix() in {"MCP_Servers/README.md", "Models/README.md", "Templates/README.md"}
-        ) and _permitido(relativo):
-            caminhos.append(relativo.as_posix())
-    return sorted(caminhos)
+            (len(relative.parts) == 1 and relative.name in ROOT_FILES)
+            or (relative.parts[0] in {"docs", "tests"} and len(relative.parts) > 1)
+            or relative.as_posix() in {"MCP_Servers/README.md", "Models/README.md", "Templates/README.md"}
+        ) and _is_allowed(relative):
+            paths.append(relative.as_posix())
+    return sorted(paths)
 
 
-def _permitido(caminho):
-    if any(parte in EXCLUIR_COMPONENTES for parte in caminho.parts):
+def _is_allowed(path):
+    if any(part in EXCLUDED_COMPONENTS for part in path.parts):
         return False
-    if caminho.name in EXCLUIR_NOMES or caminho.suffix.lower() in EXCLUIR_SUFIXOS:
+    if path.name in EXCLUDED_NAMES or path.suffix.lower() in EXCLUDED_SUFFIXES:
         return False
-    if caminho.name.startswith("id_") or caminho.name.endswith((".token", ".secret")):
+    if path.name.startswith("id_") or path.name.endswith((".token", ".secret")):
         return False
     return True
 
 
-def criar_pacote(destino):
-    destino = Path(destino)
-    if not destino.is_absolute():
-        destino = RAIZ / destino
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    arquivos = _arquivos_do_projeto()
-    with zipfile.ZipFile(destino, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as pacote:
-        for nome in arquivos:
-            entrada = zipfile.ZipInfo(f"Dragonic-4456-CLI/{nome}", date_time=(2020, 1, 1, 0, 0, 0))
-            entrada.compress_type = zipfile.ZIP_DEFLATED
-            entrada.external_attr = 0o100644 << 16
-            conteudo = (
-                json.dumps(CONFIG_DISTRIBUICAO, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
-                if nome == "Config.json"
-                else (RAIZ / nome).read_bytes()
+def create_package(destination):
+    destination = Path(destination)
+    if not destination.is_absolute():
+        destination = ROOT / destination
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    files = _project_files()
+    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as package:
+        for name in files:
+            input_fn = zipfile.ZipInfo(f"Dragonic-4456-CLI/{name}", date_time=(2020, 1, 1, 0, 0, 0))
+            input_fn.compress_type = zipfile.ZIP_DEFLATED
+            input_fn.external_attr = 0o100644 << 16
+            content = (
+                json.dumps(DISTRIBUTION_CONFIG, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
+                if name == "Config.json"
+                else (ROOT / name).read_bytes()
             )
-            pacote.writestr(entrada, conteudo)
-    return destino, arquivos
+            package.writestr(input_fn, content)
+    return destination, files
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="dist/Dragonic-4456-CLI.zip")
     args = parser.parse_args()
-    destino, arquivos = criar_pacote(args.output)
-    print(f"Package created: {destino} ({len(arquivos)} files)")
+    destination, files = create_package(args.output)
+    print(f"Package created: {destination} ({len(files)} files)")
 
 
 if __name__ == "__main__":

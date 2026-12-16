@@ -11,12 +11,12 @@ import Diagnostico
 import empacotar
 
 
-class ModeloChat:
+class ChatModel:
     metadata = {"tokenizer.chat_template": "{{ bos_token }}{% for m in messages %}[{{ m.role }}]{{ m.content }}{% endfor %}[assistant]"}
 
     def __init__(self):
-        self.chamadas = []
-        self.tokenizacoes = []
+        self.calls = []
+        self.tokenizations = []
         self._model = self
 
     def token_bos(self):
@@ -28,112 +28,112 @@ class ModeloChat:
     def token_get_text(self, token):
         return {1: "<s>", 2: "</s>"}[token]
 
-    def tokenize(self, texto, add_bos=False, special=False):
-        self.tokenizacoes.append((texto, add_bos, special))
-        return list(texto)
+    def tokenize(self, text, add_bos=False, special=False):
+        self.tokenizations.append((text, add_bos, special))
+        return list(text)
 
     def create_chat_completion(self, **kwargs):
-        self.chamadas.append(kwargs)
-        conteudo = "chamada" if len(self.chamadas) == 1 else "resposta"
-        return {"choices": [{"message": {"content": conteudo}}]}
+        self.calls.append(kwargs)
+        content = "chamada" if len(self.calls) == 1 else "resposta"
+        return {"choices": [{"message": {"content": content}}]}
 
 
-class ContextoEstruturadoTests(unittest.TestCase):
-    def test_conta_prompt_gguf_renderizado_com_tokens_especiais(self):
-        modelo = ModeloChat()
-        mensagens = [{"role": "user", "content": "oi"}]
-        total = Chat._contar_tokens_mensagens(modelo, mensagens)
+class StructuredContextTests(unittest.TestCase):
+    def test_counts_rendered_gguf_prompt_with_special_tokens(self):
+        model = ChatModel()
+        messages = [{"role": "user", "content": "oi"}]
+        total = Chat._count_message_tokens(model, messages)
         self.assertEqual(total, len(b"<s>[user]oi[assistant]"))
-        self.assertEqual(modelo.tokenizacoes[-1], (b"<s>[user]oi[assistant]", False, True))
+        self.assertEqual(model.tokenizations[-1], (b"<s>[user]oi[assistant]", False, True))
 
-    def test_revalida_mcp_e_preserva_turnos_no_backup(self):
-        modelo = ModeloChat()
-        historico = [
+    def test_revalidates_mcp_and_preserves_backup_turns(self):
+        model = ChatModel()
+        history = [
             {"papel": "usuario", "conteudo": "pergunta antiga 1"},
             {"papel": "assistente", "conteudo": "resposta antiga 1"},
             {"papel": "usuario", "conteudo": "pergunta antiga 2"},
             {"papel": "assistente", "conteudo": "resposta antiga 2"},
         ]
-        with tempfile.TemporaryDirectory() as pasta:
-            configuracao = {**Chat.PADROES_CONFIG, "n_ctx": 260, "max_tokens": 20,
-                            "diretorio_backup_chats": pasta}
-            with patch.object(Chat, "config", configuracao), patch.object(Chat.MCP, "instrucao_para_modelo", return_value=""), \
-                 patch.object(Chat.MCP, "extrair_chamada", side_effect=[("calcular", {}), None]), \
-                 patch.object(Chat.MCP, "chamar_ferramenta", return_value={"content": [{"text": "x" * 50}]}):
-                entradas = iter(["nova pergunta", "sair"])
-                Chat.chat(modelo, entrada=lambda _: next(entradas), saida=lambda _: None,
-                          historico_inicial=historico, system_prompt="Sistema")
-            backup = Backup_Chat.carregar_backup(next(Path(pasta).glob("*.json")))
+        with tempfile.TemporaryDirectory() as folder:
+            configuration = {**Chat.DEFAULT_CONFIG, "n_ctx": 260, "max_tokens": 20,
+                            "diretorio_backup_chats": folder}
+            with patch.object(Chat, "config", configuration), patch.object(Chat.MCP, "model_instruction", return_value=""), \
+                 patch.object(Chat.MCP, "extract_call", side_effect=[("calcular", {}), None]), \
+                 patch.object(Chat.MCP, "call_tool", return_value={"content": [{"text": "x" * 50}]}):
+                inputs = iter(["nova pergunta", "sair"])
+                Chat.chat(model, input_fn=lambda _: next(inputs), output=lambda _: None,
+                          initial_history=history, system_prompt="Sistema")
+            backup = Backup_Chat.load_backup(next(Path(folder).glob("*.json")))
 
-        self.assertEqual(len(modelo.chamadas), 2)
-        self.assertEqual(modelo.chamadas[0]["stop"], [])
-        primeira = modelo.chamadas[0]["messages"]
-        segunda = modelo.chamadas[1]["messages"]
-        self.assertGreater(len(primeira), len(segunda))
-        self.assertEqual([m["role"] for m in segunda[:2]], ["system", "user"])
-        self.assertEqual(backup["mensagens"][:4], historico)
+        self.assertEqual(len(model.calls), 2)
+        self.assertEqual(model.calls[0]["stop"], [])
+        first = model.calls[0]["messages"]
+        second = model.calls[1]["messages"]
+        self.assertGreater(len(first), len(second))
+        self.assertEqual([m["role"] for m in second[:2]], ["system", "user"])
+        self.assertEqual(backup["mensagens"][:4], history)
         self.assertEqual(backup["mensagens"][-2:], [
             {"papel": "usuario", "conteudo": "nova pergunta"},
             {"papel": "assistente", "conteudo": "resposta"},
         ])
 
-    def test_resultado_mcp_excessivo_impede_segunda_inferencia(self):
-        modelo = ModeloChat()
-        configuracao = {**Chat.PADROES_CONFIG, "n_ctx": 128, "max_tokens": 20}
-        with patch.object(Chat, "config", configuracao), \
-             patch.object(Chat.MCP, "extrair_chamada", return_value=("calcular", {})), \
-             patch.object(Chat.MCP, "chamar_ferramenta", return_value={"content": [{"text": "x" * 300}]}):
+    def test_oversized_mcp_result_prevents_second_inference(self):
+        model = ChatModel()
+        configuration = {**Chat.DEFAULT_CONFIG, "n_ctx": 128, "max_tokens": 20}
+        with patch.object(Chat, "config", configuration), \
+             patch.object(Chat.MCP, "extract_call", return_value=("calcular", {})), \
+             patch.object(Chat.MCP, "call_tool", return_value={"content": [{"text": "x" * 300}]}):
             with self.assertRaisesRegex(ValueError, "context window"):
-                Chat.gerar_resposta_chat(modelo, [{"role": "user", "content": "oi"}])
-        self.assertEqual(len(modelo.chamadas), 1)
+                Chat.generate_chat_response(model, [{"role": "user", "content": "oi"}])
+        self.assertEqual(len(model.calls), 1)
 
-    def test_prompt_tradicional_tambem_revalida_resultado_mcp(self):
-        chamadas = []
-        def modelo(**kwargs):
-            chamadas.append(kwargs)
+    def test_plain_prompt_also_revalidates_mcp_result(self):
+        calls = []
+        def model(**kwargs):
+            calls.append(kwargs)
             return {"choices": [{"text": "chamada"}]}
 
-        configuracao = {**Chat.PADROES_CONFIG, "n_ctx": 128, "max_tokens": 20}
-        with patch.object(Chat, "config", configuracao), \
-             patch.object(Chat.MCP, "extrair_chamada", return_value=("calcular", {})), \
-             patch.object(Chat.MCP, "chamar_ferramenta", return_value={"content": [{"text": "x" * 300}]}):
+        configuration = {**Chat.DEFAULT_CONFIG, "n_ctx": 128, "max_tokens": 20}
+        with patch.object(Chat, "config", configuration), \
+             patch.object(Chat.MCP, "extract_call", return_value=("calcular", {})), \
+             patch.object(Chat.MCP, "call_tool", return_value={"content": [{"text": "x" * 300}]}):
             with self.assertRaisesRegex(ValueError, "context window"):
-                Chat.gerar_resposta(modelo, "User: oi\nAssistant:")
-        self.assertEqual(len(chamadas), 1)
+                Chat.generate_response(model, "User: oi\nAssistant:")
+        self.assertEqual(len(calls), 1)
 
-    def test_stop_personalizado_chega_ao_backend(self):
-        modelo = ModeloChat()
-        with patch.object(Chat, "config", {**Chat.PADROES_CONFIG, "stop": ["FIM"]}):
-            Chat._gerar_chat(modelo, [{"role": "user", "content": "oi"}])
-        self.assertEqual(modelo.chamadas[0]["stop"], ["FIM"])
+    def test_custom_stop_reaches_backend(self):
+        model = ChatModel()
+        with patch.object(Chat, "config", {**Chat.DEFAULT_CONFIG, "stop": ["FIM"]}):
+            Chat._generate_chat(model, [{"role": "user", "content": "oi"}])
+        self.assertEqual(model.calls[0]["stop"], ["FIM"])
 
 
-class PacoteEDiagnosticoTests(unittest.TestCase):
-    def test_instalador_linux_rejeita_cuda_sem_indice(self):
-        instalador = Path(__file__).resolve().parents[1] / "install_linux.sh"
-        resultado = subprocess.run(["bash", str(instalador), "--backend", "cuda", "--cuda-version", "cu126"],
+class PackageAndDiagnosticsTests(unittest.TestCase):
+    def test_linux_installer_rejects_unsupported_cuda_index(self):
+        installer = Path(__file__).resolve().parents[1] / "install_linux.sh"
+        result = subprocess.run(["bash", str(installer), "--backend", "cuda", "--cuda-version", "cu126"],
                                    capture_output=True, text=True)
-        self.assertEqual(resultado.returncode, 2)
-        self.assertIn("Invalid CUDA version", resultado.stderr)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Invalid CUDA version", result.stderr)
 
-    def test_zip_contem_pasta_models_sem_gguf(self):
-        with tempfile.TemporaryDirectory() as pasta:
-            destino = Path(pasta) / "pacote.zip"
-            empacotar.criar_pacote(destino)
-            with zipfile.ZipFile(destino) as pacote:
-                nomes = pacote.namelist()
-        self.assertIn("Dragonic-4456-CLI/Models/README.md", nomes)
-        self.assertFalse(any(nome.endswith(".gguf") for nome in nomes))
+    def test_zip_includes_models_folder_without_gguf(self):
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / "pacote.zip"
+            empacotar.create_package(destination)
+            with zipfile.ZipFile(destination) as package:
+                names = package.namelist()
+        self.assertIn("Dragonic-4456-CLI/Models/README.md", names)
+        self.assertFalse(any(name.endswith(".gguf") for name in names))
 
-    def test_linux_usa_cpuinfo_e_fallback(self):
+    def test_linux_uses_cpuinfo_and_fallback(self):
         with patch.object(Diagnostico.platform, "system", return_value="Linux"), \
              patch.object(Diagnostico.Path, "read_text", return_value="processor : 0\nmodel name : CPU de teste\n"):
-            self.assertEqual(Diagnostico._nome_processador(), "CPU de teste")
+            self.assertEqual(Diagnostico._processor_name(), "CPU de teste")
         with patch.object(Diagnostico.platform, "system", return_value="Linux"), \
              patch.object(Diagnostico.Path, "read_text", side_effect=OSError), \
              patch.object(Diagnostico.platform, "processor", return_value=""), \
              patch.object(Diagnostico.platform, "machine", return_value="x86_64"):
-            self.assertEqual(Diagnostico._nome_processador(), "x86_64")
+            self.assertEqual(Diagnostico._processor_name(), "x86_64")
 
 
 if __name__ == "__main__":

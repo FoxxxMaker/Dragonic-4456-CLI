@@ -11,20 +11,20 @@ import sys
 from pathlib import Path
 
 
-def _memoria_total_bytes(disponivel=False):
-    if disponivel and platform.system() == "Linux":
+def _memory_bytes(available=False):
+    if available and platform.system() == "Linux":
         try:
-            for linha in Path("/proc/meminfo").read_text().splitlines():
-                if linha.startswith("MemAvailable:"):
-                    return int(linha.split()[1]) * 1024
+            for line in Path("/proc/meminfo").read_text().splitlines():
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
         except (OSError, ValueError, IndexError):
             pass
         return None
     try:
-        paginas = os.sysconf("SC_PHYS_PAGES")
-        tamanho_pagina = os.sysconf("SC_PAGE_SIZE")
-        if not disponivel:
-            return paginas * tamanho_pagina
+        pages = os.sysconf("SC_PHYS_PAGES")
+        page_size = os.sysconf("SC_PAGE_SIZE")
+        if not available:
+            return pages * page_size
     except (AttributeError, OSError, ValueError):
         pass
     try:
@@ -37,88 +37,88 @@ def _memoria_total_bytes(disponivel=False):
                         ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
                         ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
 
-        estado = MEMORYSTATUSEX()
-        estado.dwLength = ctypes.sizeof(estado)
-        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(estado)):
-            return estado.ullAvailPhys if disponivel else estado.ullTotalPhys
+        status = MEMORYSTATUSEX()
+        status.dwLength = ctypes.sizeof(status)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return status.ullAvailPhys if available else status.ullTotalPhys
     except (AttributeError, OSError):
         pass
     return None
 
 
 def _gpu_nvidia():
-    comando = shutil.which("nvidia-smi")
-    if not comando:
+    command = shutil.which("nvidia-smi")
+    if not command:
         return []
     try:
-        resultado = subprocess.run(
-            [comando, "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"],
+        result = subprocess.run(
+            [command, "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=5, check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         return []
-    if resultado.returncode:
+    if result.returncode:
         return []
-    placas = []
-    for linha in resultado.stdout.splitlines():
-        partes = [parte.strip() for parte in linha.rsplit(",", 2)]
-        if len(partes) == 3:
-            placa = {"nome": partes[0]}
-            for chave, valor in zip(("vram_bytes", "vram_disponivel_bytes"), partes[1:]):
+    gpus = []
+    for line in result.stdout.splitlines():
+        parts = [part.strip() for part in line.rsplit(",", 2)]
+        if len(parts) == 3:
+            gpu_info = {"nome": parts[0]}
+            for key, value in zip(("vram_bytes", "vram_disponivel_bytes"), parts[1:]):
                 try:
-                    placa[chave] = max(0, int(valor)) * 1024 * 1024
+                    gpu_info[key] = max(0, int(value)) * 1024 * 1024
                 except ValueError:
-                    placa[chave] = None
-            placas.append(placa)
-    return placas
+                    gpu_info[key] = None
+            gpus.append(gpu_info)
+    return gpus
 
 
-def _gpu_sistema():
+def _system_gpus():
     if platform.system() == "Linux":
-        placas = []
-        for dispositivo in Path("/sys/class/drm").glob("card[0-9]*/device"):
+        gpus = []
+        for device in Path("/sys/class/drm").glob("card[0-9]*/device"):
             try:
-                vendor = (dispositivo / "vendor").read_text(encoding="ascii").strip()
-                produto = (dispositivo / "device").read_text(encoding="ascii").strip()
+                vendor = (device / "vendor").read_text(encoding="ascii").strip()
+                product = (device / "device").read_text(encoding="ascii").strip()
             except OSError:
                 continue
             try:
-                vram = int((dispositivo / "mem_info_vram_total").read_text().strip())
+                vram = int((device / "mem_info_vram_total").read_text().strip())
             except (OSError, ValueError):
                 vram = None
             try:
-                usada = int((dispositivo / "mem_info_vram_used").read_text().strip())
-                livre = max(0, vram - usada) if vram is not None else None
+                used = int((device / "mem_info_vram_used").read_text().strip())
+                free = max(0, vram - used) if vram is not None else None
             except (OSError, ValueError):
-                livre = None
-            placas.append({"nome": f"GPU PCI {vendor}:{produto}", "vram_bytes": vram,
-                           "vram_disponivel_bytes": livre})
-        return placas
+                free = None
+            gpus.append({"nome": f"GPU PCI {vendor}:{product}", "vram_bytes": vram,
+                           "vram_disponivel_bytes": free})
+        return gpus
     if platform.system() == "Windows" and shutil.which("powershell"):
-        comando = (
+        command = (
             "Get-CimInstance Win32_VideoController | "
             "Select-Object Name,AdapterRAM | ConvertTo-Json -Compress"
         )
         try:
-            resultado = subprocess.run(
-                ["powershell", "-NoProfile", "-NonInteractive", "-Command", comando],
+            result = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
                 capture_output=True, text=True, timeout=8, check=False,
             )
-            if resultado.returncode == 0 and resultado.stdout.strip():
-                itens = json.loads(resultado.stdout)
-                if isinstance(itens, dict):
-                    itens = [itens]
+            if result.returncode == 0 and result.stdout.strip():
+                entries = json.loads(result.stdout)
+                if isinstance(entries, dict):
+                    entries = [entries]
                 return [
                     {"nome": item.get("Name"), "vram_bytes": item.get("AdapterRAM")}
-                    for item in itens if isinstance(item, dict)
+                    for item in entries if isinstance(item, dict)
                 ]
         except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
             pass
     return []
 
 
-def _versoes_dependencias():
-    distribuicoes = {
+def _dependency_versions():
+    distributions = {
         "llama_cpp_python": "llama-cpp-python",
         "colorama": "colorama",
         "prompt_toolkit": "prompt_toolkit",
@@ -126,37 +126,37 @@ def _versoes_dependencias():
         "numpy": "numpy",
         "diskcache": "diskcache",
     }
-    versoes = {}
-    for chave, pacote in distribuicoes.items():
+    versions = {}
+    for key, package in distributions.items():
         try:
-            versoes[chave] = importlib.metadata.version(pacote)
+            versions[key] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:
-            versoes[chave] = None
-    return versoes
+            versions[key] = None
+    return versions
 
 
-def _nome_processador():
+def _processor_name():
     if platform.system() == "Linux":
         try:
-            for linha in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
-                if linha.startswith(("model name", "Hardware")) and ":" in linha:
-                    nome = linha.split(":", 1)[1].strip()
-                    if nome:
-                        return nome
+            for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
+                if line.startswith(("model name", "Hardware")) and ":" in line:
+                    name = line.split(":", 1)[1].strip()
+                    if name:
+                        return name
         except OSError:
             pass
     return platform.processor() or platform.machine() or "unknown"
 
 
-def gerar_relatorio():
+def generate_report():
     gpu = _gpu_nvidia()
-    fonte_gpu = "nvidia-smi"
+    gpu_source = "nvidia-smi"
     if not gpu:
-        gpu = _gpu_sistema()
-        fonte_gpu = "operating system detection" if gpu else "not detected"
+        gpu = _system_gpus()
+        gpu_source = "operating system detection" if gpu else "not detected"
     backend = "CPU"
-    versao_llama = _versoes_dependencias()["llama_cpp_python"]
-    if versao_llama:
+    llama_version = _dependency_versions()["llama_cpp_python"]
+    if llama_version:
         try:
             from llama_cpp import llama_supports_gpu_offload
 
@@ -170,14 +170,14 @@ def gerar_relatorio():
             "arquitetura": platform.machine(),
         },
         "python": platform.python_version(),
-        "cpu": {"processador": _nome_processador(), "nucleos_logicos": os.cpu_count()},
-        "ram_total_bytes": _memoria_total_bytes(),
-        "ram_disponivel_bytes": _memoria_total_bytes(disponivel=True),
+        "cpu": {"processador": _processor_name(), "nucleos_logicos": os.cpu_count()},
+        "ram_total_bytes": _memory_bytes(),
+        "ram_disponivel_bytes": _memory_bytes(available=True),
         "gpu": gpu,
         "vram_total_bytes": sum(item["vram_bytes"] for item in gpu if isinstance(item.get("vram_bytes"), int)),
-        "gpu_fonte_deteccao": fonte_gpu,
+        "gpu_fonte_deteccao": gpu_source,
         "backend_inferencia": backend,
-        "dependencias": _versoes_dependencias(),
+        "dependencias": _dependency_versions(),
     }
 
 
@@ -185,13 +185,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", "-o", type=Path, help="Write the JSON report to the specified file.")
     args = parser.parse_args(argv)
-    conteudo = json.dumps(gerar_relatorio(), ensure_ascii=False, indent=2) + "\n"
+    content = json.dumps(generate_report(), ensure_ascii=False, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(conteudo, encoding="utf-8")
+        args.output.write_text(content, encoding="utf-8")
         print(f"Diagnostic report saved to: {args.output}")
     else:
-        sys.stdout.write(conteudo)
+        sys.stdout.write(content)
 
 
 if __name__ == "__main__":

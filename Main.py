@@ -6,7 +6,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 
-def configurar_logging():
+def configure_logging():
     """Record local diagnostics without cluttering the terminal."""
     logger = logging.getLogger("dragonic")
     if logger.handlers:
@@ -14,10 +14,10 @@ def configurar_logging():
     logger.setLevel(logging.INFO)
     logger.propagate = False
     try:
-        pasta = Path(__file__).resolve().parent / "logs"
-        pasta.mkdir(exist_ok=True)
+        folder = Path(__file__).resolve().parent / "logs"
+        folder.mkdir(exist_ok=True)
         handler = RotatingFileHandler(
-            pasta / "dragonic.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8"
+            folder / "dragonic.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8"
         )
     except OSError:
         handler = logging.StreamHandler(sys.stderr)
@@ -28,267 +28,267 @@ def configurar_logging():
 
 
 if __name__ == "__main__":
-    configurar_logging()
+    configure_logging()
     logging.getLogger("dragonic.main").info("Starting Dragonic")
 
-    def registrar_encerramento():
+    def log_shutdown():
         logging.getLogger("dragonic.main").info("Dragonic shut down")
         logging.shutdown()
 
-    atexit.register(registrar_encerramento)
+    atexit.register(log_shutdown)
 
 try:
     from colorama import Fore, Style, init
 
     import Backup_Chat as BACKUP
     import Benchmark
-    import Carregar_Modelo as CM
-    import Chat as CH
-    import Checar_Tamanho as CHK
+    import Carregar_Modelo as MODEL_LOADER
+    import Chat as CHAT
+    import Checar_Tamanho as RESOURCE_CHECKS
     import Interface_CLI as INTERFACE
-    import MCP_Integracoes as MCP_INTEGRACOES
+    import MCP_Integracoes as MCP_INTEGRATIONS
 except Exception:
     logging.getLogger("dragonic.main").exception("Failed to import Dragonic dependencies")
     raise
 
 
 LOG = logging.getLogger("dragonic.main")
-DIRETORIO_MODELOS = Path(__file__).resolve().parent / "Models"
+MODELS_DIRECTORY = Path(__file__).resolve().parent / "Models"
 
 
-def listar_modelos(pasta=DIRETORIO_MODELOS):
-    return sorted(Path(pasta).glob("*.gguf"))
+def list_models(folder=MODELS_DIRECTORY):
+    return sorted(Path(folder).glob("*.gguf"))
 
 
-def Mostrar_Modelos(modelos, saida=print):
-    saida("Available models:")
-    for numero, arquivo in enumerate(modelos, start=1):
-        saida(f"[{numero}] - {arquivo.name}")
+def show_models(models, output=print):
+    output("Available models:")
+    for number, file in enumerate(models, start=1):
+        output(f"[{number}] - {file.name}")
 
 
-def carregar_modelo(entrada=input, saida=print, pasta=DIRETORIO_MODELOS):
-    modelos = listar_modelos(pasta)
-    if not modelos:
-        saida("No .gguf models were found in the Models folder.")
+def load_model(input_fn=input, output=print, folder=MODELS_DIRECTORY):
+    models = list_models(folder)
+    if not models:
+        output("No .gguf models were found in the Models folder.")
         return None
-    Mostrar_Modelos(modelos, saida)
+    show_models(models, output)
     while True:
         try:
-            indice = int(entrada("Enter the number of the model to load: ").strip()) - 1
+            index = int(input_fn("Enter the number of the model to load: ").strip()) - 1
         except ValueError:
-            saida("Enter only the number of a listed model.")
+            output("Enter only the number of a listed model.")
             continue
-        if 0 <= indice < len(modelos):
-            return modelos[indice]
-        saida(f"Choose a number between 1 and {len(modelos)}.")
+        if 0 <= index < len(models):
+            return models[index]
+        output(f"Choose a number between 1 and {len(models)}.")
 
 
-def obter_modelo():
-    path = carregar_modelo()
-    if path is None or not CHK.checar_tamanho(path):
+def get_model():
+    path = load_model()
+    if path is None or not RESOURCE_CHECKS.check_size(path):
         return None
     LOG.info("Loading model %s; n_ctx=%s; n_gpu_layers=%s",
-             path.name, CH.config.get("n_ctx", 2048), CH.config.get("n_gpu_layers", 0))
+             path.name, CHAT.config.get("n_ctx", 2048), CHAT.config.get("n_gpu_layers", 0))
     try:
-        modelo = CM.carregar_modelo(
+        model = MODEL_LOADER.load_model(
             path,
-            CH.config.get("n_ctx", 2048),
-            CH.config.get("n_gpu_layers", 0),
+            CHAT.config.get("n_ctx", 2048),
+            CHAT.config.get("n_gpu_layers", 0),
         )
-    except (ImportError, OSError, RuntimeError, ValueError) as erro:
+    except (ImportError, OSError, RuntimeError, ValueError) as error:
         LOG.exception("Failed to load model %s", path.name)
-        INTERFACE.mostrar_mensagem(str(erro))
+        INTERFACE.show_message(str(error))
         input("Press ENTER to return: ")
         return None
-    if modelo is None:
+    if model is None:
         return None
     LOG.info("Model loaded: %s", path.name)
-    return modelo, path.name
+    return model, path.name
 
 
-def _salvar_alteracao(chave, valor):
-    configuracao_validada = CH.validar_configuracao({**CH.config, chave: valor})
-    if configuracao_validada.get(chave) != valor:
-        INTERFACE.mostrar_mensagem(
-            f"Rejected value for {chave}; check the limits in the documentation."
+def _save_change(key, value):
+    validated_configuration = CHAT.validate_config({**CHAT.config, key: value})
+    if validated_configuration.get(key) != value:
+        INTERFACE.show_message(
+            f"Rejected value for {key}; check the limits in the documentation."
         )
         return False
-    anterior = CH.config.copy()
-    CH.config.clear()
-    CH.config.update(configuracao_validada)
+    previous = CHAT.config.copy()
+    CHAT.config.clear()
+    CHAT.config.update(validated_configuration)
     try:
-        CH.salvar_configuracao()
-    except (OSError, TypeError, ValueError) as erro:
+        CHAT.save_config()
+    except (OSError, TypeError, ValueError) as error:
         LOG.exception("Failed to save configuration")
-        CH.config.clear()
-        CH.config.update(anterior)
-        INTERFACE.mostrar_mensagem(f"Could not save the configuration: {erro}")
+        CHAT.config.clear()
+        CHAT.config.update(previous)
+        INTERFACE.show_message(f"Could not save the configuration: {error}")
         return False
     return True
 
 
-def _editar_numero(chave, tipo, minimo, rotulo):
+def _edit_number(key, value_type, minimum, label):
     try:
-        valor = tipo(input(f"New value for {rotulo}: ").strip())
-        if valor < minimo:
+        value = value_type(input(f"New value for {label}: ").strip())
+        if value < minimum:
             raise ValueError
     except ValueError:
-        INTERFACE.mostrar_mensagem(f"Use a number greater than or equal to {minimo}.")
+        INTERFACE.show_message(f"Use a number greater than or equal to {minimum}.")
         input("Press ENTER to continue: ")
         return
-    _salvar_alteracao(chave, valor)
+    _save_change(key, value)
 
 
-def configurar_sistema():
+def configure_system():
     while True:
-        INTERFACE.limpar_tela()
-        INTERFACE.mostrar_configuracao(CH.config)
-        escolha = input("Select a field to change: ").strip().lower()
-        if escolha == "0":
+        INTERFACE.clear_screen()
+        INTERFACE.show_config(CHAT.config)
+        choice = input("Select a field to change: ").strip().lower()
+        if choice == "0":
             return
-        if escolha == "1":
-            valor = input("New system prompt: ").strip()
-            if valor:
-                _salvar_alteracao("system_prompt", valor)
-        elif escolha == "2":
-            _editar_numero("temperature", float, 0.0, "temperature")
-        elif escolha == "3":
-            _editar_numero("max_tokens", int, 1, "maximum tokens")
-        elif escolha == "4":
-            _editar_numero("n_ctx", int, 128, "model context")
-        elif escolha == "5":
-            _editar_numero("historico_max_mensagens", int, 0, "prompt history")
-        elif escolha == "6":
-            valor = input("Stop sequences separated by | (empty clears all): ")
-            _salvar_alteracao("stop", [item.strip() for item in valor.split("|") if item.strip()])
-        elif escolha == "7":
-            _salvar_alteracao("echo", not CH.config["echo"])
-        elif escolha == "8":
-            _salvar_alteracao("backup_chats_habilitado", not CH.config.get("backup_chats_habilitado", True))
-        elif escolha == "9":
-            valor = input("Backup folder: ").strip()
-            if valor:
-                _salvar_alteracao("diretorio_backup_chats", valor)
-        elif escolha == "10":
+        if choice == "1":
+            value = input("New system prompt: ").strip()
+            if value:
+                _save_change("system_prompt", value)
+        elif choice == "2":
+            _edit_number("temperature", float, 0.0, "temperature")
+        elif choice == "3":
+            _edit_number("max_tokens", int, 1, "maximum tokens")
+        elif choice == "4":
+            _edit_number("n_ctx", int, 128, "model context")
+        elif choice == "5":
+            _edit_number("historico_max_mensagens", int, 0, "prompt history")
+        elif choice == "6":
+            value = input("Stop sequences separated by | (empty clears all): ")
+            _save_change("stop", [item.strip() for item in value.split("|") if item.strip()])
+        elif choice == "7":
+            _save_change("echo", not CHAT.config["echo"])
+        elif choice == "8":
+            _save_change("backup_chats_habilitado", not CHAT.config.get("backup_chats_habilitado", True))
+        elif choice == "9":
+            value = input("Backup folder: ").strip()
+            if value:
+                _save_change("diretorio_backup_chats", value)
+        elif choice == "10":
             try:
-                camadas = int(input("Vulkan/CUDA GPU layers (-1 for all, 0 for CPU): ").strip())
-                if camadas < -1:
+                layers = int(input("Vulkan/CUDA GPU layers (-1 for all, 0 for CPU): ").strip())
+                if layers < -1:
                     raise ValueError
             except ValueError:
-                INTERFACE.mostrar_mensagem("Use -1, 0, or a positive integer.")
+                INTERFACE.show_message("Use -1, 0, or a positive integer.")
                 input("Press ENTER to continue: ")
                 continue
-            _salvar_alteracao("n_gpu_layers", camadas)
-            if camadas and not CM.gpu_disponivel():
-                INTERFACE.mostrar_mensagem(
+            _save_change("n_gpu_layers", layers)
+            if layers and not MODEL_LOADER.gpu_available():
+                INTERFACE.show_message(
                     "Configuration saved, but the current wheel is still CPU-only. "
                     "Run install_windows.ps1 -Backend Vulkan or -Backend CUDA."
                 )
                 input("Press ENTER to continue: ")
-        elif escolha == "b":
-            carregado = obter_modelo()
-            if carregado is not None:
-                modelo, _ = carregado
+        elif choice == "b":
+            loaded = get_model()
+            if loaded is not None:
+                model, _ = loaded
                 try:
-                    resultado = Benchmark.executar(modelo, CH.config)
-                    INTERFACE.mostrar_mensagem(
-                        f"{resultado['tokens']} tokens in {resultado['duracao_segundos']:.2f}s "
-                        f"({resultado['tokens_por_segundo']:.2f} tokens/s)."
+                    result = Benchmark.run(model, CHAT.config)
+                    INTERFACE.show_message(
+                        f"{result['tokens']} tokens in {result['duracao_segundos']:.2f}s "
+                        f"({result['tokens_por_segundo']:.2f} tokens/s)."
                     )
                     input("Press ENTER to return to settings: ")
                 finally:
-                    if hasattr(modelo, "close"):
-                        modelo.close()
-                    del modelo
+                    if hasattr(model, "close"):
+                        model.close()
+                    del model
         else:
-            INTERFACE.mostrar_mensagem("Invalid option.")
+            INTERFACE.show_message("Invalid option.")
             input("Press ENTER to continue: ")
 
 
-def gerenciar_chats():
-    backups = BACKUP.listar_backups(CH.config.get("diretorio_backup_chats", "backups_chats"))
-    resumos = [f"[{indice}] {arquivo.name}" for indice, arquivo in enumerate(backups, start=1)]
-    INTERFACE.limpar_tela()
-    INTERFACE.mostrar_backups(resumos)
+def manage_chats():
+    backups = BACKUP.list_backups(CHAT.config.get("diretorio_backup_chats", "backups_chats"))
+    summaries = [f"[{index}] {file.name}" for index, file in enumerate(backups, start=1)]
+    INTERFACE.clear_screen()
+    INTERFACE.show_backups(summaries)
     if not backups:
         input("Press ENTER to return: ")
         return
     try:
-        indice = int(input("Choose a chat (0 to return): ")) - 1
+        index = int(input("Choose a chat (0 to return): ")) - 1
     except ValueError:
         return
-    if indice < 0 or indice >= len(backups):
+    if index < 0 or index >= len(backups):
         return
     try:
-        backup = BACKUP.carregar_backup(backups[indice])
+        backup = BACKUP.load_backup(backups[index])
     except (OSError, ValueError):
-        LOG.exception("Failed to open backup %s", backups[indice].name)
-        INTERFACE.mostrar_mensagem("Could not open this backup.")
+        LOG.exception("Failed to open backup %s", backups[index].name)
+        INTERFACE.show_message("Could not open this backup.")
         input("Press ENTER to return: ")
         return
-    INTERFACE.limpar_tela()
-    INTERFACE.mostrar_conversa(backup["mensagens"])
+    INTERFACE.clear_screen()
+    INTERFACE.show_conversation(backup["mensagens"])
     if input("[1] Resume this chat  [0] Back: ").strip() == "1":
-        carregado = obter_modelo()
-        if carregado is not None:
-            modelo, nome_modelo = carregado
-            CH.chat(
-                modelo,
-                historico_inicial=backup["mensagens"],
+        loaded = get_model()
+        if loaded is not None:
+            model, model_name = loaded
+            CHAT.chat(
+                model,
+                initial_history=backup["mensagens"],
                 system_prompt=backup.get("system_prompt"),
-                nome_modelo=nome_modelo,
+                model_name=model_name,
             )
 
 
-def gerenciar_mcp():
+def manage_mcp():
     while True:
-        servidores = MCP_INTEGRACOES.listar_servidores()
-        INTERFACE.limpar_tela()
-        INTERFACE.mostrar_mcp(
-            CH.config.get("mcp_local_habilitado", True),
-            servidores,
-            MCP_INTEGRACOES.DIRETORIO_SERVIDORES,
+        servers = MCP_INTEGRATIONS.list_servers()
+        INTERFACE.clear_screen()
+        INTERFACE.show_mcp(
+            CHAT.config.get("mcp_local_habilitado", True),
+            servers,
+            MCP_INTEGRATIONS.SERVERS_DIRECTORY,
         )
-        escolha = input("Select an MCP option: ").strip()
-        if escolha == "0":
+        choice = input("Select an MCP option: ").strip()
+        if choice == "0":
             return
-        if escolha == "1":
-            _salvar_alteracao("mcp_local_habilitado", not CH.config.get("mcp_local_habilitado", True))
-        elif escolha == "2":
+        if choice == "1":
+            _save_change("mcp_local_habilitado", not CHAT.config.get("mcp_local_habilitado", True))
+        elif choice == "2":
             input("Press ENTER to return: ")
-        elif escolha == "3":
-            nome = input("Integration name: ")
-            comando = input("Command (e.g., npx): ")
-            argumentos = [item.strip() for item in input("Arguments separated by |: ").split("|") if item.strip()]
+        elif choice == "3":
+            name = input("Integration name: ")
+            command = input("Command (e.g., npx): ")
+            arguments = [item.strip() for item in input("Arguments separated by |: ").split("|") if item.strip()]
             try:
-                MCP_INTEGRACOES.adicionar_servidor(nome, comando, argumentos)
-            except ValueError as erro:
-                INTERFACE.mostrar_mensagem(str(erro))
+                MCP_INTEGRATIONS.add_server(name, command, arguments)
+            except ValueError as error:
+                INTERFACE.show_message(str(error))
                 input("Press ENTER to continue: ")
-        elif escolha == "4":
+        elif choice == "4":
             try:
-                MCP_INTEGRACOES.remover_servidor(input("Name of the integration to remove: "))
-            except ValueError as erro:
-                INTERFACE.mostrar_mensagem(str(erro))
+                MCP_INTEGRATIONS.remove_server(input("Name of the integration to remove: "))
+            except ValueError as error:
+                INTERFACE.show_message(str(error))
                 input("Press ENTER to continue: ")
-        elif escolha == "5":
-            INTERFACE.mostrar_mensagem(f"MCP folder: {MCP_INTEGRACOES.DIRETORIO_SERVIDORES}")
+        elif choice == "5":
+            INTERFACE.show_message(f"MCP folder: {MCP_INTEGRATIONS.SERVERS_DIRECTORY}")
             input("Press ENTER to return: ")
         else:
-            INTERFACE.mostrar_mensagem("Invalid MCP option.")
+            INTERFACE.show_message("Invalid MCP option.")
             input("Press ENTER to continue: ")
 
 
-def exibir_abertura():
+def show_startup():
     init()
-    INTERFACE.limpar_tela()
-    for cor, linha in [
+    INTERFACE.clear_screen()
+    for color, line in [
         (Fore.LIGHTCYAN_EX, "   ______________________      /\\"),
         (Fore.CYAN, "            ________          \\/"),
         (Fore.LIGHTBLUE_EX, "            ______            /\\"),
         (Fore.BLUE, "   _____________________)"),
     ]:
-        print(cor + linha)
+        print(color + line)
     print(Style.RESET_ALL + "=" * 30)
     print("Dragonic 4456 Console V0.3 // BIOS MODE")
     for i in range(21):
@@ -299,31 +299,31 @@ def exibir_abertura():
 
 
 def main():
-    exibir_abertura()
+    show_startup()
     input("Press ENTER to access the console: ")
     while True:
-        escolha = INTERFACE.mostrar_menu_principal()
-        if escolha == "1":
-            carregado = obter_modelo()
-            if carregado is not None:
-                modelo, nome_modelo = carregado
+        choice = INTERFACE.show_main_menu()
+        if choice == "1":
+            loaded = get_model()
+            if loaded is not None:
+                model, model_name = loaded
                 try:
-                    CH.chat(modelo, nome_modelo=nome_modelo)
+                    CHAT.chat(model, model_name=model_name)
                 finally:
-                    if hasattr(modelo, "close"):
-                        modelo.close()
-                    del modelo
-        elif escolha == "2":
-            configurar_sistema()
-        elif escolha == "3":
-            gerenciar_chats()
-        elif escolha == "4":
-            gerenciar_mcp()
-        elif escolha == "5":
-            INTERFACE.mostrar_mensagem("Dragonic shut down. See you next time!")
+                    if hasattr(model, "close"):
+                        model.close()
+                    del model
+        elif choice == "2":
+            configure_system()
+        elif choice == "3":
+            manage_chats()
+        elif choice == "4":
+            manage_mcp()
+        elif choice == "5":
+            INTERFACE.show_message("Dragonic shut down. See you next time!")
             return
         else:
-            INTERFACE.mostrar_mensagem("Invalid option. Choose 1, 2, 3, 4, or 5.")
+            INTERFACE.show_message("Invalid option. Choose 1, 2, 3, 4, or 5.")
             input("Press ENTER to try again: ")
 
 

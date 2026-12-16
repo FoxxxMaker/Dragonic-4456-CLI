@@ -19,24 +19,24 @@ $ErrorActionPreference = 'Stop'
 $venvDir = Join-Path $PSScriptRoot '.venv'
 $venvPython = Join-Path $venvDir 'Scripts\python.exe'
 $requirements = Join-Path $PSScriptRoot 'requirements.txt'
-$backendEfetivo = $Backend
+$effectiveBackend = $Backend
 if ($Backend -eq 'Auto') {
     if (Get-Command 'nvidia-smi' -ErrorAction SilentlyContinue) {
-        $backendEfetivo = 'CUDA'
+        $effectiveBackend = 'CUDA'
     }
     elseif (Get-Command 'vulkaninfo' -ErrorAction SilentlyContinue) {
-        $backendEfetivo = 'Vulkan'
+        $effectiveBackend = 'Vulkan'
     }
     else {
-        $backendEfetivo = 'CPU'
+        $effectiveBackend = 'CPU'
     }
-    Write-Host "Automatically detected backend: $backendEfetivo"
+    Write-Host "Automatically detected backend: $effectiveBackend"
 }
 
-$wheelIndex = if ($backendEfetivo -eq 'Vulkan') {
+$wheelIndex = if ($effectiveBackend -eq 'Vulkan') {
     'https://abetlen.github.io/llama-cpp-python/whl/vulkan'
 }
-elseif ($backendEfetivo -eq 'CUDA') {
+elseif ($effectiveBackend -eq 'CUDA') {
     "https://abetlen.github.io/llama-cpp-python/whl/$CudaVersion"
 }
 else {
@@ -86,7 +86,7 @@ if ($LASTEXITCODE -ne 0) {
     throw 'The existing .venv uses an incompatible Python version. Remove .venv and run this script again.'
 }
 
-if ($backendEfetivo -eq 'CUDA') {
+if ($effectiveBackend -eq 'CUDA') {
     & $venvPython -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)"
     if ($LASTEXITCODE -ne 0) {
         throw 'With numpy 2.5.5 and the available CUDA wheels, use Python 3.12.'
@@ -99,10 +99,10 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Failed to update pip. Check the internet connection.'
 }
 
-Write-Host "Installing $backendEfetivo wheels (without compiling C/C++) ..."
+Write-Host "Installing $effectiveBackend wheels (without compiling C/C++) ..."
 & $venvPython -m pip install --only-binary=:all: --force-reinstall --extra-index-url $wheelIndex -r $requirements
 if ($LASTEXITCODE -ne 0) {
-    throw "No compatible $backendEfetivo wheel found or download failed. Check Python x64, network, and access to the official index. This script does not compile C++."
+    throw "No compatible $effectiveBackend wheel found or download failed. Check Python x64, network, and access to the official index. This script does not compile C++."
 }
 
 Write-Host 'Checking dependencies and native library loading ...'
@@ -111,7 +111,7 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Inconsistent dependencies in the virtual environment.'
 }
 
-& $venvPython -c "import sys; from llama_cpp import Llama, llama_supports_gpu_offload; import colorama; gpu = llama_supports_gpu_offload(); print('GPU offload:', gpu); sys.exit(0 if sys.argv[1] == 'CPU' or gpu else 1)" $backendEfetivo
+& $venvPython -c "import sys; from llama_cpp import Llama, llama_supports_gpu_offload; import colorama; gpu = llama_supports_gpu_offload(); print('GPU offload:', gpu); sys.exit(0 if sys.argv[1] == 'CPU' or gpu else 1)" $effectiveBackend
 if ($LASTEXITCODE -ne 0) {
     throw 'Import failed. Check Windows DLLs and the Visual C++ Redistributable; no compilation was performed.'
 }
