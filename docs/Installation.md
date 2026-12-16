@@ -1,82 +1,51 @@
-# Instalação do Dragonic 4456
+# Installation
 
-## Windows x64 — fluxo candidato, validação pendente
+[Português (Brasil)](pt-BR.md#instalação)
 
-O instalador abaixo está preparado para instalar wheels binários, mas não há execução real em Windows registrada nesta etapa. Não declare compatibilidade até o smoke test de máquina limpa descrito ao final passar no backend distribuído.
+## Supported Beta target
 
-1. Instale **Python 3.12 de 64 bits** (também aceita 3.13; `numpy==2.5.5` exige Python 3.12+).
-2. Abra o PowerShell na raiz deste projeto (pasta que contém `Main.py`).
-3. Execute:
+- Linux on x86-64, with the CPU backend (`n_gpu_layers=0`). The local test machine is Fedora x86-64; other distributions require validation and compatible binary wheels.
+- Python **3.12 or 3.13**, with the `venv` module and pip available. Python 3.14 and newer are outside the Beta support range.
+- Internet access during the standard installation and model download. Once installed, local inference and the built-in MCP-style tools work offline.
+- Sufficient available RAM and storage for the model, Python environment, KV cache, and working buffers. There is no universal minimum for every GGUF. For initial testing, start with a compact quantized model and 8 GiB of RAM or more if available; close other memory-heavy applications and watch the pre-load estimate.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
-   ```
+## Fresh installation
 
-4. Coloque seu modelo `.gguf` na pasta `Models/`.
-5. Inicie:
-
-   ```powershell
-   .\.venv\Scripts\python.exe Main.py
-   ```
-
-O script usa `pip --only-binary=:all:` e o [índice de wheels de CPU do llama-cpp-python](https://abetlen.github.io/llama-cpp-python/whl/cpu). Se não houver wheel para seu Python/Windows, a instalação **falha de forma explícita**, sem tentar baixar o código e compilar com CMake/MSVC.
-
-### GPU via Vulkan ou NVIDIA CUDA
-
-Se o `vulkaninfo --summary` listar sua placa, instale o wheel Vulkan oficial sem compilar C++:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend Vulkan
-```
-
-Em seguida, execute o Dragonic, abra `2. Configurações do sistema`, selecione `10` e informe `-1` para tentar transferir todas as camadas do modelo para a GPU. Use `0` para voltar imediatamente ao modo CPU ou um valor positivo quando a VRAM não suportar o modelo inteiro. O programa impede a inicialização com GPU caso o wheel instalado ainda seja somente CPU.
-
-Para NVIDIA, instale o wheel CUDA oficial. Escolha a versão CUDA que seu driver suporta; `cu124` é o padrão do instalador Windows por oferecer wheel Windows na versão 0.3.37. As opções disponíveis são `cu118`, `cu121`, `cu122`, `cu123`, `cu124`, `cu125`, `cu130` e `cu132`; a disponibilidade varia por sistema e versão:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CUDA -CudaVersion cu124
-```
-
-Também existe o atalho abaixo: ele prioriza CUDA quando `nvidia-smi` está disponível, tenta Vulkan em seguida e mantém CPU se não detectar nenhum dos dois.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend Auto
-```
-
-### Solução de problemas
-
-- **`No matching distribution found for llama-cpp-python`**: confira `python --version`, arquitetura de 64 bits e conexão com o índice. Instale Python 3.12 x64, exclua somente a pasta `.venv` e execute o instalador novamente.
-- **`DLL load failed`, `ImportError` ou erro de runtime**: instale ou repare o [Microsoft Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe) e execute o instalador novamente. Isso não equivale a instalar o compilador C++.
-- **`CMake Error`, `nmake`, `cl.exe`**: normalmente indicam tentativa de instalação manual a partir do código-fonte. Use o script PowerShell e não apenas `pip install -r requirements.txt`.
-- **Ambiente virtual incompatível**: remova `.venv`, nunca `Models/`, e rode o instalador novamente.
-- **GPU AMD, NVIDIA ou Vulkan**: para AMD/Intel use `-Backend Vulkan`; para NVIDIA use `-Backend CUDA -CudaVersion cu124`; ou use `-Backend Auto`. O instalador exige `GPU offload: True` no backend GPU. Com as dependências atuais, CUDA requer Python 3.12; se não houver wheel, o script falha sem compilar C++.
-
-## Linux
+Clone the repository or extract the release ZIP. From the directory containing `Main.py`, run:
 
 ```bash
-chmod +x install_linux.sh
-./install_linux.sh
+bash install_linux.sh
+```
+
+The installer tries `python3.13`, `python3.12`, then an eligible `python3`. To select an interpreter explicitly:
+
+```bash
+PYTHON=python3.12 bash install_linux.sh
+# or
+PYTHON=python3.13 bash install_linux.sh
+```
+
+It creates `.venv`, updates pip and installs pinned dependencies using `--only-binary=:all:` and the llama-cpp-python CPU wheel index. It checks `pip check`, imports the dependencies, and initializes the native backend. No local C++ build is attempted. If the required binary wheel is unavailable, installation fails rather than silently compiling.
+
+Place one GGUF file in `Models/`, then start:
+
+```bash
 .venv/bin/python Main.py
 ```
 
-CPU é o padrão. Também há opções `--backend vulkan` e `--backend cuda --cuda-version cu121`. O instalador aceita Python 3.12–3.15 e exige wheels binários compatíveis; CUDA requer Python 3.12 com estas dependências. Em Fedora 45/Python 3.15.2, o ambiente local passou em `pip check`, carregou `llama-cpp-python 0.3.38` e gerou uma resposta curta com um GGUF real em CPU. A instalação limpa e os backends GPU ainda dependem de teste nas respectivas máquinas. Se um wheel não estiver disponível, use Python 3.12 em ambiente virtual.
+## Clean-install verification
 
-## Diagnóstico local
+From a source checkout or extracted package, run `PYTHON=python3.12 bash tests/linux_clean_install.sh` and repeat with `python3.13`. The script creates a ZIP, extracts it into a temporary folder, runs the actual installer, verifies dependency consistency, compiles modules, runs unit tests, exports diagnostics, and starts/exits the CLI. It does not require a GGUF or prove every model can run. See [validation status](Beta.md).
 
-Exporte informações de sistema e versões de dependências, sem conversas, credenciais ou envio automático:
+## Troubleshooting
 
-```bash
-python Diagnostics.py --output diagnostics.json
-```
+- **Incompatible Python:** install 3.12 or 3.13. Use `PYTHON` to specify the interpreter; don't change the distribution's system Python. If the existing `.venv` has an incompatible version, rename only `.venv` to preserve it and reinstall. Do not delete `Models/`, `Config.json`, or backups.
+- **Missing package / `No matching distribution found`:** use the installer rather than a bare `pip install -r requirements.txt`. Confirm network access, supported Python and architecture. If no binary wheel exists, report it; do not assume compilation is safe or supported by this Beta.
+- **Native backend initialization fails:** capture the exact error and diagnosis; do not consider a successful Python import alone a pass.
+- **No model listed:** use a valid `.gguf` file directly inside `Models/` and check read permissions.
+- **Out of memory or very slow inference:** use a smaller quantization/model, reduce `n_ctx`, close other applications and keep GPU layers at 0. Cancel when the resource warning indicates a risk. A preliminary estimate cannot prevent every OOM or system failure.
+- **Incomplete answers:** increase `max_tokens` only if context and available memory permit. Reserve room for the system prompt, history, tool schemas and output.
 
-## Empacotamento
+## Unsupported / experimental platforms
 
-Gere um ZIP reproduzível para distribuição com `python package_project.py`. O arquivo aparece em `dist/Dragonic-4456-CLI.zip`. A pasta `Models/` é incluída com instruções, sem modelos GGUF. Ambientes virtuais, `.git`, caches, backups e configurações locais de servidores MCP são excluídos.
-
-## Validação do instalador Windows
-
-Em uma máquina Windows limpa com rede e Python Launcher instalado, execute `tests/windows_clean_install.ps1` a partir de um clone ou checkout do projeto. O script empacota o código, extrai em pasta temporária, instala em `.venv` isolado e verifica dependências, compilação dos módulos, diagnóstico e testes. Também pode ser executado com `-Backend Vulkan` ou `-Backend CUDA -CudaVersion cu124` em máquinas compatíveis. Ainda não há evidência de execução Windows neste ambiente Linux; trate a compatibilidade Windows como não validada até o smoke test terminar com sucesso em cada backend declarado.
-
-## Instalação a partir de ZIP
-
-Baixe o ZIP do GitHub, extraia, abra um terminal na pasta extraída e siga os passos Windows ou Linux acima.
+The Windows installer and GPU-related options remain in the repository for development, but Windows, Vulkan, CUDA, and ROCm are not supported in the first Linux CPU Beta. Do not enable GPU layers or rely on GPU detection as proof of GPU inference. See the roadmap and [known limitations](Beta.md).

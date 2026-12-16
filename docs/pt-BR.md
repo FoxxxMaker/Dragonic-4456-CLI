@@ -1,0 +1,91 @@
+# Dragonic 4456 CLI — primeira Beta Linux
+
+[English (US)](../README.md)
+
+O Dragonic é um aplicativo de terminal para conversar com modelos de linguagem GGUF localmente, usando Python e `llama-cpp-python`. Após instalar as dependências e baixar um modelo, a inferência e as ferramentas locais funcionam sem uma API de IA hospedada.
+
+**Escopo da Beta: Linux x86-64, CPU, Python 3.12 ou 3.13.** Windows, Vulkan, CUDA, ROCm e Python 3.14/3.15 não fazem parte do suporte oficial desta Beta. A validação final requer instalação limpa nas duas versões do Python; consulte [o status de testes](Beta.md).
+
+## Instalação
+
+Instale Python 3.12 ou 3.13 com `venv` e pip, mantenha acesso à internet durante a instalação e deixe memória e espaço em disco suficientes para os modelos. Clone o repositório (ou extraia o ZIP da distribuição):
+
+```bash
+git clone https://github.com/FoxxxMaker/Dragonic-4456-CLI.git
+cd Dragonic-4456-CLI
+bash install_linux.sh
+```
+
+O instalador prioriza Python 3.13, depois 3.12. Para escolher explicitamente, use `PYTHON=python3.12 bash install_linux.sh` ou `PYTHON=python3.13 bash install_linux.sh`. Ele cria `.venv`, instala wheels binários fixados, verifica dependências e inicializa o backend nativo; não faz compilação C++ local. Se não houver wheel compatível, falha explicitamente.
+
+Baixe de uma fonte confiável um modelo GGUF de chat/instruções (comece por um modelo pequeno quantizado, por exemplo Q4_K_M). Confira a licença dele e coloque o arquivo em `Models/`. Nenhum modelo é incluído no pacote. Inicie:
+
+```bash
+.venv/bin/python Main.py
+```
+
+Como ponto de partida, 8 GiB de RAM ou mais pode ser útil para modelos pequenos, mas não é um mínimo universal. A estimativa mostrada antes do carregamento não garante memória suficiente. Se houver aviso, cancele ou use um modelo/contexto menor. Não tente provocar falta de memória deliberadamente.
+
+## Uso
+
+Pressione Enter após a tela inicial e selecione 1 para carregar um modelo. Digite mensagens de uma única linha; digite `/` ou Tab para descobrir comandos. A entrada multilinha ainda não existe.
+
+| Menu | Opção |
+|---|---|
+| 1 | Inicializar chat local |
+| 2 | Configurações e benchmark (`B`) |
+| 3 | Visualizar ou retomar chats salvos |
+| 4 | MCP local e cadastros de integrações |
+| 5 | Desligar |
+| 6 | Idioma (Português Brasil / English US) |
+
+| Comando | Função |
+|---|---|
+| `/mcp` | Lista ferramentas locais |
+| `/current_time` ou `/hora_atual` | Data e hora do computador diretamente |
+| `/calculate 1537 * 293` ou `/calcular 1537 * 293` | Cálculo direto (450341) |
+| `/benchmark` | Mede uma geração curta de até 32 tokens |
+| `/chats` | Lista nomes dos backups sem chamar o modelo |
+| `/exit` | Encerra o chat (salva backup se habilitado) |
+
+Os comandos diretos de hora e cálculo não exigem inferência. O modelo pode tentar executar a ferramenta automaticamente numa pergunta natural; confirme os eventos de execução no `logs/dragonic.log`. A calculadora faz aritmética, não álgebra simbólica: use `*`, `**`, ponto decimal e `%` para resto da divisão (não porcentagem). Expoentes acima de 100 e outras expressões inválidas são rejeitados. Chamadas com JSON/argumentos malformados são tratadas como erro; pequenas variações de espaços e maiúsculas nas tags MCP são aceitas, sem ignorar argumentos inválidos. Cadastros externos MCP ainda não executam ferramentas de servidores.
+
+## Configuração e idioma
+
+Use o menu 2 ou edite `Config.json` com o Dragonic fechado. O menu 6 salva `language` como `en_US` ou `pt_BR`; não muda o prompt do modelo. Para respostas em português, configure separadamente `system_prompt`, por exemplo: `Você é um assistente útil. Responda em português do Brasil com clareza.`
+
+- `n_ctx`: janela de contexto do modelo (instruções, histórico, ferramentas e resposta).
+- `max_tokens`: limite de geração, menor que `n_ctx`; não representa o contexto inteiro.
+- `temperature`: aleatoriedade da amostragem.
+- `historico_max_mensagens`: limite de mensagens do contexto; turnos antigos podem ser removidos para caber no orçamento de tokens.
+- `backup_chats_habilitado` / `diretorio_backup_chats`: backup e pasta de conversas.
+- `stop`: deixe `[]` salvo necessidade de parada específica; `echo`: normalmente `false`.
+- `n_gpu_layers`: mantenha `0` para CPU nesta Beta.
+- `mcp_local_habilitado`: ferramentas locais e tentativa de tool calling.
+- `system_prompt_erro_mcp`: instruções para explicar erros de execução reconhecidos.
+
+Sugestão inicial: contexto 2048, saída 256, temperatura 0,2, histórico de 10 mensagens. Em máquinas adequadas, teste 4096/512. A configuração do pacote e do clone pode diferir no limite inicial de geração; ajuste o mesmo perfil para comparar benchmarks. Quanto maior o contexto, maior pode ser o uso de memória. O benchmark curto mede geração e avaliação do prompt, não inteligência.
+
+## Modelos e templates
+
+O GGUF deve ser compatível com a biblioteca nativa. O template integrado tem prioridade. Para um modelo sem template embutido, coloque um arquivo Jinja UTF-8 com o mesmo nome-base em `Templates/`: `Models/exemplo.gguf` usa `Templates/exemplo.jinja`. Use o template autêntico da família do modelo. Um template vazio ou inválido gera erro; sem ambos, o aplicativo usa um prompt textual legado.
+
+## Backups, privacidade e diagnóstico
+
+Ao terminar o chat normalmente, o Dragonic grava um JSON com as mensagens completas e o system prompt em `backups_chats/` (por padrão), independentemente da redução do histórico de inferência. O menu 3 retoma o chat com um modelo escolhido. O arquivo não guarda todos os parâmetros de geração nem a identidade do modelo original. Uma interrupção forçada pode impedir o salvamento.
+
+O log fica em `logs/dragonic.log`; não há telemetria ou envio automático de conversas implementados. Para gerar um diagnóstico local sem conversas, use `.venv/bin/python Diagnostics.py --output diagnostics.json`. Revise arquivos antes de compartilhar: exceções, caminhos ou conversas podem conter dados pessoais.
+
+## Limitações e testes da Beta
+
+- Modelos podem errar, repetir texto ou inventar resultados. O MCP direto é determinístico para cálculos suportados; o texto gerado pela IA não é.
+- Tool calling automático depende do modelo e do template; há apenas uma chamada de ferramenta por turno. SmolLM3 apresentou tags malformadas na revisão anterior; Phi-4 Mini executou o relógio automaticamente, confirmado no log.
+- RAM/VRAM são estimativas preventivas; não garantem ausência de travamentos. Não há suporte oficial a GPU, Windows nem entrada multilinha nesta Beta.
+- Tags de raciocínio, Markdown e LaTeX podem aparecer literalmente no terminal. O idioma da interface não muda o idioma do modelo. Logs, instaladores e scripts independentes permanecem essencialmente em inglês.
+- A instalação em Python 3.12.16 foi validada a partir de ZIP extraído em um ambiente novo com wheels locais, passando testes, inicialização nativa, diagnóstico e encerramento pelo menu; Python 3.13 depende da execução da matriz de instalação limpa. Consulte [Beta.md](Beta.md) para o status detalhado, limites, e checklist de testes.
+
+Execute `.venv/bin/python -m unittest discover -s tests -v` para a suíte automatizada; `PYTHON=python3.12 bash tests/linux_clean_install.sh` (e depois `python3.13`) para o teste de instalação limpa a partir do ZIP. Gere seu pacote com `.venv/bin/python package_project.py`.
+
+Para reportar bugs, envie a versão/commit, distribuição e Python, modelo e quantização, parâmetros, passos reproduzíveis, comportamento esperado/observado e trecho do log. Remova dados pessoais antes de anexar. Não envie seus backups completos sem necessidade.
+
+O Dragonic usa licença [MIT](../LICENSE). Os modelos baixados têm licenças próprias.

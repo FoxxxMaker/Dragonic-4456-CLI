@@ -1,94 +1,61 @@
-# 🐉 Dragonic 4456 Console — V0.3
+# Dragonic 4456 CLI — first Linux Beta
 
-Dragonic 4456 é um protótipo de chat local em Python. Ele carrega modelos `.gguf` da pasta `Models/` e permite conversar com eles pelo terminal usando `llama-cpp-python`.
+[Português (Brasil)](docs/pt-BR.md)
 
-> Esta documentação descreve a V0.3. A V0.4 está em desenvolvimento.
+Dragonic is a local terminal application for chatting with GGUF language models. It uses Python and `llama-cpp-python` to run inference on your own computer, without a hosted AI API.
 
-## Funcionalidades
+**Beta target: Linux x86-64, CPU inference, Python 3.12 or 3.13.** Windows and GPU backends are experimental, not part of the supported Beta release. See the [validation status and limitations](docs/Beta.md) before using it.
 
-- Interface de terminal inspirada em BIOS, com menu de inicialização e status.
-- Chat local com histórico em memória e backup automático da sessão em JSON.
-- Configuração em `Config.json`.
+## Quick start
 
-## Fluxo de instalação Windows (ainda não validado)
-
-O instalador e o smoke test estão preparados, mas este projeto ainda não declara compatibilidade com Windows. Só considere esse sistema validado depois de concluir `tests/windows_clean_install.ps1` em uma máquina Windows limpa para o backend que pretende distribuir.
-
-Requisitos: **Windows x64 e Python 3.12 ou 3.13 de 64 bits** (recomendado Python 3.12 x64), com acesso à internet.
-
-No PowerShell, dentro da pasta clonada ou extraída do projeto:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
-```
-
-O instalador cria `.venv`, instala a dependência nativa usando **wheels pré-compilados de CPU**, bloqueia builds C++ locais e valida o carregamento de `llama_cpp`. Não é necessário instalar Visual Studio Build Tools para compilar o pacote. Alguns computadores podem precisar do **Microsoft Visual C++ Redistributable x64** para executar as DLLs já compiladas.
-
-Depois, coloque um modelo `.gguf` em `Models/` e execute:
-
-```powershell
-.\.venv\Scripts\python.exe Main.py
-```
-
-O modo padrão utiliza CPU. Para instalar GPU AMD/Intel/Vulkan, execute `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend Vulkan`; para uma NVIDIA, use `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CUDA -CudaVersion cu124`. `-Backend Auto` detecta NVIDIA primeiro e Vulkan em seguida. Depois, no console, abra `2` e ajuste `Camadas na GPU (Vulkan/CUDA)` para `-1` (todas) ou para a quantidade que couber na VRAM. Consulte [Instalação](docs/Installation.md) para diagnóstico de erros.
-
-## Linux
-
-O instalador cria `.venv`, valida Python 3.12–3.15 e instala o backend CPU por padrão usando wheels binários. Em Fedora 45 com Python 3.15.2, a importação e uma inferência curta em CPU foram verificadas. Se não houver wheel compatível, ele falha com uma mensagem clara em vez de compilar silenciosamente.
+Install Python 3.12 or 3.13 (including its `venv` support), Git if cloning, and make sure the system has internet access to download compatible wheels. In a terminal:
 
 ```bash
-chmod +x install_linux.sh
-./install_linux.sh
+git clone https://github.com/FoxxxMaker/Dragonic-4456-CLI.git
+cd Dragonic-4456-CLI
+bash install_linux.sh
+```
+
+You can also extract the distribution ZIP and run the same installer in its root. The installer selects Python 3.13 first, then 3.12; set `PYTHON=python3.12` to choose explicitly. It creates `.venv`, installs pinned binary wheels, checks dependencies and initializes the native backend. It does not compile C++.
+
+Download an instruction-tuned `.gguf` model from a reputable source, check its license, and place it in `Models/`. No model is bundled. Start Dragonic with:
+
+```bash
 .venv/bin/python Main.py
 ```
 
-Opções disponíveis: `./install_linux.sh --backend vulkan` e `./install_linux.sh --backend cuda --cuda-version cu121`. A disponibilidade de wheels depende da versão do Python, arquitetura e backend.
+Select **1 — Start local chat**, choose a model and type a message. Select **6 — Language / Idioma** to switch between English (US) and Portuguese (Brazil); this changes interface labels, not the model's language.
 
-## Diagnóstico e pacote de distribuição
+## Features
 
-Para exportar um relatório local de sistema e dependências, execute `python Diagnostics.py --output diagnostics.json`. O relatório não inclui conversas, credenciais nem telemetria.
+- Local GGUF inference, model selection and preliminary RAM/VRAM checks; the checks are estimates, not a guarantee of available resources.
+- Configurable context, generation length, temperature and conversation history.
+- Automatic full-session JSON backups and saved-chat resumption.
+- Command autocomplete, a short benchmark, model-specific embedded or external chat templates.
+- Two local MCP-style tools: `current_time` and `calculate`; use them through explicit commands or compatible models' tool calls.
+- English (US) and Portuguese (Brazil) interface; no additional localization dependency.
+- Local diagnostic reports and rotating logs. No automatic telemetry or upload of conversation data is implemented.
 
-Ao iniciar `Main.py`, o aplicativo grava eventos e erros em `logs/dragonic.log`. O arquivo gira ao atingir 1 MB e mantém até três cópias anteriores. Se a pasta não puder ser criada, os erros aparecem no terminal. Para relatar uma falha no Beta, envie o trecho relevante do log e o diagnóstico. Revise o log antes de compartilhar: mensagens de exceção produzidas por dependências podem conter dados sensíveis. O aplicativo não registra perguntas nem respostas deliberadamente.
+## Documentation
 
-O log inclui inicialização e encerramento do processo, falhas de importação de dependências, medidas e falhas do benchmark e execução e falhas das ferramentas MCP locais. O encerramento é registrado também quando uma exceção termina o programa; interrupções forçadas do processo podem impedir esse registro.
-
-Para gerar um ZIP reproduzível com código, documentação, licença, instaladores e testes, use `python package_project.py`. Ambientes, caches, modelos GGUF e backups locais são excluídos.
-
-## Configuração
-
-O idioma da interface pode ser alterado pela opção **6 — Language / Idioma** no menu principal. A preferência (`en_US` ou `pt_BR`) é salva automaticamente em `Config.json`, sem alterar o prompt do modelo. Consulte [traduções](locales/README.md) para contribuir com outros idiomas.
-
-O arquivo [Config.json](Config.json) reúne:
-
-- `system_prompt`: instruções iniciais do modelo.
-- `max_tokens`: máximo de tokens por resposta.
-- `n_ctx`: tamanho do contexto enviado ao modelo ao carregá-lo.
-- `temperature`: variação de resposta.
-- `stop`: sequências de parada.
-- `echo`: se inclui o prompt na saída.
-- `historico_max_mensagens`: quantidade máxima de mensagens em memória.
-- `backup_chats_habilitado`: ativa ou desativa o backup ao encerrar um chat.
-- `diretorio_backup_chats`: pasta local que recebe os arquivos JSON de backup.
-- `n_gpu_layers`: camadas transferidas para a GPU (`0` mantém CPU; `-1` tenta transferir todas via Vulkan ou CUDA).
-
-Os backups preservam a conversa completa, mesmo quando o limite do histórico de contexto reduz as mensagens enviadas ao modelo. Por privacidade, a pasta `backups_chats/` não é enviada ao Git.
-
-No console BIOS, a opção `2` permite alterar e salvar essas configurações; a opção `3` mostra os chats salvos e permite retomá-los com um modelo selecionado. O benchmark é curto, usa uma pergunta fixa e informa duração e tokens por segundo.
-
-## MCP local inicial
-
-O chat inclui uma base MCP local, com as ferramentas `hora_atual` e `calcular`. O modelo pode solicitá-las no formato `<mcp>{"name":"calcular","arguments":{"expressao":"2+2"}}</mcp>`; o Dragonic executa a ferramenta e pede a resposta final ao modelo. Digite `/mcp` durante o chat para listar as ferramentas disponíveis.
-
-A opção `4` do console abre a tela de MCP: nela é possível ativar/desativar o MCP local e cadastrar servidores externos por `stdio`. Os cadastros ficam em `MCP_Servers/servidores.json`; a pasta traz um README com um exemplo de comando `npx`.
-
-## Documentação
-
-- [Instalação](docs/Installation.md)
-- [Uso](docs/Usage.md)
-- [Modelos GGUF](docs/Models.md)
-- [Configuração](docs/Configuration.md)
+- [Installation and troubleshooting](docs/Installation.md)
+- [Usage and commands](docs/Usage.md)
+- [GGUF models and templates](docs/Models.md)
+- [Configuration](docs/Configuration.md)
+- [Beta testing, validation and known limitations](docs/Beta.md)
+- [Guia em português](docs/pt-BR.md)
 - [Roadmap](docs/roadmap.md)
 
-## Tecnologias e licença
+Run the automated suite in the installed environment:
 
-Python, [llama-cpp-python](https://github.com/abetlen/llama-cpp-python), Colorama. Licença [MIT](LICENSE).
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+To reproduce a clean installation from a generated ZIP, run `PYTHON=python3.12 bash tests/linux_clean_install.sh` (or use `python3.13`). To build the release archive, run `.venv/bin/python package_project.py`; it excludes models, environments, backups, logs and local MCP registrations.
+
+When reporting a bug, include the Python version, model/quantization, settings, steps to reproduce, a relevant log excerpt, and a diagnostic report (`.venv/bin/python Diagnostics.py --output diagnostics.json`). Review files for personal information before sharing. See [Beta testing](docs/Beta.md).
+
+## License
+
+Dragonic is licensed under [MIT](LICENSE). Downloaded models have their own licenses. Built with Python, [llama-cpp-python](https://github.com/abetlen/llama-cpp-python), Prompt Toolkit, Colorama and the Python standard library.

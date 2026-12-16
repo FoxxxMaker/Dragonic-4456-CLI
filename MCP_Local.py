@@ -8,7 +8,9 @@ from datetime import datetime
 from i18n import tr, mark
 
 
-CALL_PATTERN = re.compile(r"<mcp>\s*(\{.*?\})\s*</mcp>", re.DOTALL)
+# Tolerate harmless whitespace/case variations emitted by small models.
+CALL_PATTERN = re.compile(r"<\s*mcp\s*>\s*(.*?)\s*<\s*/\s*mcp\s*>", re.DOTALL | re.IGNORECASE)
+CALL_MARKER = re.compile(r"<\s*/?\s*mcp\b", re.IGNORECASE)
 LOG = logging.getLogger("dragonic.mcp")
 LOG.addHandler(logging.NullHandler())
 
@@ -106,11 +108,18 @@ def call_tool(name, arguments, *, localize=False):
         raise
 
 
+def has_call_marker(text):
+    """Recognize attempted MCP tags, including incomplete or spaced tags."""
+    return isinstance(text, str) and CALL_MARKER.search(text) is not None
+
+
 def extract_call(text):
     """Read a delimited MCP call or a plain JSON object."""
     if not isinstance(text, str):
         return None
     match = CALL_PATTERN.search(text)
+    if match is None and has_call_marker(text):
+        return None
     try:
         call = json.loads(match.group(1) if match else text.strip())
         if not isinstance(call, dict) or not isinstance(call.get("name"), str):
@@ -124,12 +133,14 @@ def extract_call(text):
 
 
 def model_instruction():
-    tools = ", ".join(tool_definition["name"] for tool_definition in list_tools())
+    schemas = json.dumps(list_tools(), ensure_ascii=False, separators=(",", ":"))
     return (
-        "\n\nAvailable local MCP tools: " + tools + ". "
-        "When you need one, respond only with "
-        '<mcp>{"name":"tool_name","arguments":{}}</mcp>. '
-        "You will receive the result and then respond to the user."
+        "\n\nAvailable local MCP tools (JSON schemas): " + schemas + ". "
+        "When you need one, respond only with a single <mcp> JSON call </mcp>. "
+        'Examples: <mcp>{"name":"current_time","arguments":{}}</mcp> or '
+        '<mcp>{"name":"calculate","arguments":{"expression":"2+2"}}</mcp>. '
+        "Use exactly the declared arguments; do not invent fields or tool results. "
+        "You will receive the actual result and then respond to the user."
     )
 
 def error_handling():
