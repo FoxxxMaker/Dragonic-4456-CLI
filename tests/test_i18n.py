@@ -1,4 +1,6 @@
 import json
+import io
+from contextlib import redirect_stdout
 import tempfile
 import unittest
 from pathlib import Path
@@ -59,6 +61,21 @@ class LocalizationTests(unittest.TestCase):
                 screen = "\n".join(outputs)
                 self.assertIn("English (United States)", screen)
                 self.assertIn("Português (Brasil)", screen)
+
+    def test_startup_banner_uses_release_version_in_both_languages(self):
+        self.assertEqual(Main.VERSION_LABEL, "V4.0.0 BETA")
+        for language, expected in (
+            ("en_US", "Dragonic 4456 Console V4.0.0 BETA // BIOS MODE"),
+            ("pt_BR", "Console Dragonic 4456 V4.0.0 BETA // MODO BIOS"),
+        ):
+            with self.subTest(language=language):
+                i18n.set_language(language)
+                output = io.StringIO()
+                with patch.object(Main, "init"), patch.object(Main.INTERFACE, "clear_screen"), \
+                     patch.object(Main.time, "sleep"), redirect_stdout(output):
+                    Main.show_startup()
+                self.assertIn(expected, output.getvalue())
+                self.assertNotIn("V0.3", output.getvalue())
 
     def test_main_menu_language_option_dispatch(self):
         with patch.object(Main, "show_startup"), \

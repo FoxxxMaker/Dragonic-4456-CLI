@@ -55,6 +55,7 @@ except Exception:
 
 LOG = logging.getLogger("dragonic.main")
 MODELS_DIRECTORY = Path(__file__).resolve().parent / "Models"
+VERSION_LABEL = "V4.0.0 BETA"
 
 
 def list_models(folder=MODELS_DIRECTORY):
@@ -310,7 +311,7 @@ def show_startup():
     ]:
         print(color + line)
     print(Style.RESET_ALL + "=" * 30)
-    print(tr("Dragonic 4456 Console V0.3 // BIOS MODE"))
+    print(tr("Dragonic 4456 Console {version} // BIOS MODE").format(version=VERSION_LABEL))
     for i in range(21):
         sys.stdout.write(f"\r[{'#' * i}{' ' * (20 - i)}] {i * 5}%")
         sys.stdout.flush()

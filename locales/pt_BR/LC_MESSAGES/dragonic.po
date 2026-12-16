@@ -93,8 +93,9 @@ msgstr "Idioma atual: {language}"
 msgid "DISABLED"
 msgstr "DESATIVADO"
 
-msgid "Dragonic 4456 Console V0.3 // BIOS MODE"
-msgstr "Console Dragonic 4456 V0.3 // MODO BIOS"
+#, python-brace-format
+msgid "Dragonic 4456 Console {version} // BIOS MODE"
+msgstr "Console Dragonic 4456 {version} // MODO BIOS"
 
 msgid "Dragonic shut down. See you next time!"
 msgstr "Dragonic desligado. Até a próxima!"
