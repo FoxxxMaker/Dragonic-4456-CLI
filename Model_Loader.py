@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import Path
 
-from Checar_Tamanho import check_resources
+from Check_Size import check_resources
 
 TEMPLATES = Path(__file__).resolve().parent / "Templates"
 

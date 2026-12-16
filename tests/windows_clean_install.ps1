@@ -16,7 +16,7 @@ New-Item -ItemType Directory -Path $tempRoot | Out-Null
 try {
     Push-Location $root
     try {
-        py -3 .\empacotar.py --output $archive | Out-Host
+        py -3 .\package_project.py --output $archive | Out-Host
         if ($LASTEXITCODE -ne 0) { throw 'Project packaging failed.' }
     }
     finally { Pop-Location }
@@ -32,7 +32,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'pip check failed.' }
     & $python -m compileall -q $project
     if ($LASTEXITCODE -ne 0) { throw 'Python module compilation failed.' }
-    & $python (Join-Path $project 'Diagnostico.py') --output (Join-Path $tempRoot 'diagnostico.json')
+    & $python (Join-Path $project 'Diagnostics.py') --output (Join-Path $tempRoot 'diagnostics.json')
     if ($LASTEXITCODE -ne 0) { throw 'Diagnostic report generation failed.' }
     & $python -m unittest discover -s (Join-Path $project 'tests') -v
     if ($LASTEXITCODE -ne 0) { throw 'Test suite failed on the clean Windows environment.' }

@@ -8,9 +8,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import Chat
-import Chat_Historico
-import Diagnostico
-import empacotar
+import Chat_History
+import Diagnostics
+import package_project
 
 
 class ConfigurationTests(unittest.TestCase):
@@ -112,14 +112,14 @@ class HistoryTurnTests(unittest.TestCase):
             {"papel": "usuario", "conteudo": "q3"},
             {"papel": "assistente", "conteudo": "a3"},
         ]
-        Chat_Historico.trim_history_turns(history, 2)
+        Chat_History.trim_history_turns(history, 2)
         self.assertEqual([m["conteudo"] for m in history], ["q2", "a2", "q3", "a3"])
 
 
 class DiagnosticTests(unittest.TestCase):
     def test_report_excludes_conversations_and_credentials(self):
-        with patch.object(Diagnostico, "_gpu_nvidia", return_value=[]):
-            report = Diagnostico.generate_report()
+        with patch.object(Diagnostics, "_gpu_nvidia", return_value=[]):
+            report = Diagnostics.generate_report()
         serialized = json.dumps(report)
         for field in ("conversa", "credential", "senha", "token"):
             self.assertNotIn(field, serialized.lower())
@@ -128,8 +128,8 @@ class DiagnosticTests(unittest.TestCase):
     def test_export_writes_valid_json(self):
         with tempfile.TemporaryDirectory() as folder:
             destination = Path(folder) / "relatorio.json"
-            with patch.object(Diagnostico, "generate_report", return_value={"ok": True}):
-                Diagnostico.main(["--output", str(destination)])
+            with patch.object(Diagnostics, "generate_report", return_value={"ok": True}):
+                Diagnostics.main(["--output", str(destination)])
             self.assertEqual(json.loads(destination.read_text(encoding="utf-8")), {"ok": True})
 
 
@@ -138,8 +138,8 @@ class PackagingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             first = Path(folder) / "primeiro.zip"
             second = Path(folder) / "segundo.zip"
-            empacotar.create_package(first)
-            empacotar.create_package(second)
+            package_project.create_package(first)
+            package_project.create_package(second)
             self.assertEqual(first.read_bytes(), second.read_bytes())
             with zipfile.ZipFile(first) as package:
                 names = package.namelist()
@@ -151,7 +151,7 @@ class PackagingTests(unittest.TestCase):
             self.assertFalse(any(name.endswith("servidores.json") or "/.aws/" in name for name in names))
             with zipfile.ZipFile(first) as package:
                 config = json.loads(package.read("Dragonic-4456-CLI/Config.json"))
-            self.assertEqual(config["system_prompt"], empacotar.DISTRIBUTION_CONFIG["system_prompt"])
+            self.assertEqual(config["system_prompt"], package_project.DISTRIBUTION_CONFIG["system_prompt"])
 
 
 class LinuxInstallerTests(unittest.TestCase):

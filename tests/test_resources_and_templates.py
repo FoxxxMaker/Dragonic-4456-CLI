@@ -6,11 +6,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import Carregar_Modelo as MODEL_LOADER
+import Model_Loader as MODEL_LOADER
 import Chat
-import Checar_Tamanho as RESOURCE_CHECKS
-import Diagnostico
-import empacotar
+import Check_Size as RESOURCE_CHECKS
+import Diagnostics
+import package_project
 
 
 class Model:
@@ -115,14 +115,14 @@ class TemplatesTests(unittest.TestCase):
         model.close.assert_called_once()
 
     def test_package_includes_template_instructions(self):
-        self.assertIn('Templates/README.md', empacotar._project_files())
+        self.assertIn('Templates/README.md', package_project._project_files())
 
 
 class ResourceTests(unittest.TestCase):
     def test_linux_ram_uses_memavailable(self):
-        with patch.object(Diagnostico.platform, 'system', return_value='Linux'), \
+        with patch.object(Diagnostics.platform, 'system', return_value='Linux'), \
              patch.object(Path, 'read_text', return_value='MemTotal: 100 kB\nMemFree: 3 kB\nMemAvailable: 42 kB\n'):
-            self.assertEqual(Diagnostico._memory_bytes(available=True), 42 * 1024)
+            self.assertEqual(Diagnostics._memory_bytes(available=True), 42 * 1024)
 
     def test_windows_ram_uses_globalmemorystatusex(self):
         def query(pointer):
@@ -130,36 +130,36 @@ class ResourceTests(unittest.TestCase):
             pointer._obj.ullTotalPhys = 456
             return 1
         api = SimpleNamespace(kernel32=SimpleNamespace(GlobalMemoryStatusEx=query))
-        with patch.object(Diagnostico.platform, 'system', return_value='Windows'), \
-             patch.object(Diagnostico.os, 'sysconf', side_effect=AttributeError, create=True), \
+        with patch.object(Diagnostics.platform, 'system', return_value='Windows'), \
+             patch.object(Diagnostics.os, 'sysconf', side_effect=AttributeError, create=True), \
              patch.object(ctypes, 'windll', api, create=True):
-            self.assertEqual(Diagnostico._memory_bytes(available=True), 123)
-            self.assertEqual(Diagnostico._memory_bytes(), 456)
+            self.assertEqual(Diagnostics._memory_bytes(available=True), 123)
+            self.assertEqual(Diagnostics._memory_bytes(), 456)
 
     def test_unavailable_ram_is_not_zero(self):
-        with patch.object(Diagnostico.platform, 'system', return_value='Linux'), \
+        with patch.object(Diagnostics.platform, 'system', return_value='Linux'), \
              patch.object(Path, 'read_text', side_effect=OSError):
-            self.assertIsNone(Diagnostico._memory_bytes(available=True))
+            self.assertIsNone(Diagnostics._memory_bytes(available=True))
 
     def test_nvidia_free_and_unknown_memory(self):
         result = SimpleNamespace(returncode=0, stdout='GPU A, 8192, 4096\nGPU B, N/A, N/A\n')
-        with patch.object(Diagnostico.shutil, 'which', return_value='nvidia-smi'), \
-             patch.object(Diagnostico.subprocess, 'run', return_value=result):
-            gpus = Diagnostico._gpu_nvidia()
+        with patch.object(Diagnostics.shutil, 'which', return_value='nvidia-smi'), \
+             patch.object(Diagnostics.subprocess, 'run', return_value=result):
+            gpus = Diagnostics._gpu_nvidia()
         self.assertEqual(gpus[0]['vram_disponivel_bytes'], 4096 * 1024**2)
         self.assertIsNone(gpus[1]['vram_disponivel_bytes'])
 
     def test_nvidia_timeout_does_not_prevent_diagnostics(self):
-        with patch.object(Diagnostico.shutil, 'which', return_value='nvidia-smi'), \
-             patch.object(Diagnostico.subprocess, 'run', side_effect=subprocess.TimeoutExpired('nvidia-smi', 5)):
-            self.assertEqual(Diagnostico._gpu_nvidia(), [])
+        with patch.object(Diagnostics.shutil, 'which', return_value='nvidia-smi'), \
+             patch.object(Diagnostics.subprocess, 'run', side_effect=subprocess.TimeoutExpired('nvidia-smi', 5)):
+            self.assertEqual(Diagnostics._gpu_nvidia(), [])
 
     def test_warning_does_not_sum_vram_across_gpus(self):
         outputs = []
         gpus = [{'nome': 'GPU', 'vram_disponivel_bytes': 60, 'vram_bytes': 200}] * 2
         with patch.object(RESOURCE_CHECKS.os, 'stat', return_value=SimpleNamespace(st_size=100)), \
-             patch.object(Diagnostico, '_memory_bytes', return_value=50), \
-             patch.object(Diagnostico, '_gpu_nvidia', return_value=gpus):
+             patch.object(Diagnostics, '_memory_bytes', return_value=50), \
+             patch.object(Diagnostics, '_gpu_nvidia', return_value=gpus):
             RESOURCE_CHECKS.check_resources('modelo', 8192, -1, outputs.append)
         text = '\n'.join(outputs)
         for snippet in ('8192 tokens', 'exceeds available RAM', "GPU's VRAM", 'not a guarantee', 'KV cache'):
@@ -168,9 +168,9 @@ class ResourceTests(unittest.TestCase):
     def test_unknown_resources_still_show_warning(self):
         outputs = []
         with patch.object(RESOURCE_CHECKS.os, 'stat', return_value=SimpleNamespace(st_size=100)), \
-             patch.object(Diagnostico, '_memory_bytes', return_value=None), \
-             patch.object(Diagnostico, '_gpu_nvidia', return_value=[]), \
-             patch.object(Diagnostico, '_system_gpus', return_value=[]):
+             patch.object(Diagnostics, '_memory_bytes', return_value=None), \
+             patch.object(Diagnostics, '_gpu_nvidia', return_value=[]), \
+             patch.object(Diagnostics, '_system_gpus', return_value=[]):
             RESOURCE_CHECKS.check_resources('modelo', 2048, output=outputs.append)
         self.assertIn('available RAM not detected', outputs[0])
         self.assertIn('VRAM not detected.', outputs)

@@ -13,11 +13,11 @@ def check_size(path):
 
 def check_resources(path, n_ctx, n_gpu_layers=0, output=print):
     """Compare available resources without guaranteeing the model will fit in memory."""
-    import Diagnostico
+    import Diagnostics
 
     size = os.stat(path).st_size
-    ram = Diagnostico._memory_bytes(available=True)
-    gpus = Diagnostico._gpu_nvidia() or Diagnostico._system_gpus()
+    ram = Diagnostics._memory_bytes(available=True)
+    gpus = Diagnostics._gpu_nvidia() or Diagnostics._system_gpus()
 
     def gib(value):
         return f"{value / 1024**3:.2f} GiB" if value is not None else "not detected"

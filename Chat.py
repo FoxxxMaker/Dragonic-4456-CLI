@@ -5,7 +5,7 @@ import Benchmark
 from pathlib import Path
 
 import Backup_Chat as BACKUP
-import Chat_Historico as HISTORY
+import Chat_History as HISTORY
 import MCP_Local as MCP
 from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import WordCompleter
@@ -14,7 +14,7 @@ CONFIG_PATH = Path(__file__).resolve().parent / "Config.json"
 LOG = logging.getLogger("dragonic.chat")
 LOG.addHandler(logging.NullHandler())
 
-commands_path = Path(__file__).resolve().parent / "Comandos.json"
+commands_path = Path(__file__).resolve().parent / "Commands.json"
 
 with commands_path.open(encoding="utf-8") as file:
     commands = json.load(file)
@@ -230,7 +230,7 @@ def _generate_chat_with_tools(model, messages, enabled, options=None):
 
 
 def _has_gguf_template(model):
-    from Carregar_Modelo import embedded_template
+    from Model_Loader import embedded_template
     return getattr(model, "_dragonic_formatter", None) is not None or embedded_template(model) is not None
 
 
@@ -249,7 +249,7 @@ def _count_tokens(model, text, special=False):
 
 def _count_message_tokens(model, messages, **kwargs):
     """Use the same formatter and tokenization options as inference."""
-    from Carregar_Modelo import create_formatter, embedded_template
+    from Model_Loader import create_formatter, embedded_template
     from jinja2 import TemplateError
 
     try:

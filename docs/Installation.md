@@ -66,12 +66,12 @@ CPU é o padrão. Também há opções `--backend vulkan` e `--backend cuda --cu
 Exporte informações de sistema e versões de dependências, sem conversas, credenciais ou envio automático:
 
 ```bash
-python Diagnostico.py --output diagnostico.json
+python Diagnostics.py --output diagnostics.json
 ```
 
 ## Empacotamento
 
-Gere um ZIP reproduzível para distribuição com `python empacotar.py`. O arquivo aparece em `dist/Dragonic-4456-CLI.zip`. A pasta `Models/` é incluída com instruções, sem modelos GGUF. Ambientes virtuais, `.git`, caches, backups e configurações locais de servidores MCP são excluídos.
+Gere um ZIP reproduzível para distribuição com `python package_project.py`. O arquivo aparece em `dist/Dragonic-4456-CLI.zip`. A pasta `Models/` é incluída com instruções, sem modelos GGUF. Ambientes virtuais, `.git`, caches, backups e configurações locais de servidores MCP são excluídos.
 
 ## Validação do instalador Windows
 

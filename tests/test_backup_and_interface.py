@@ -8,7 +8,7 @@ import Backup_Chat
 import Benchmark
 import Chat
 import Interface_CLI
-import MCP_Integracoes
+import MCP_Integrations
 import MCP_Local
 
 
@@ -129,18 +129,18 @@ class BenchmarkTests(unittest.TestCase):
 
 class McpLocalTests(unittest.TestCase):
     def test_register_stdio_mcp_integration(self):
-        original_directory = MCP_Integracoes.SERVERS_DIRECTORY
-        original_file = MCP_Integracoes.CONFIG_FILE
+        original_directory = MCP_Integrations.SERVERS_DIRECTORY
+        original_file = MCP_Integrations.CONFIG_FILE
         with tempfile.TemporaryDirectory() as temporary_directory:
-            MCP_Integracoes.SERVERS_DIRECTORY = Path(temporary_directory)
-            MCP_Integracoes.CONFIG_FILE = Path(temporary_directory) / "servidores.json"
+            MCP_Integrations.SERVERS_DIRECTORY = Path(temporary_directory)
+            MCP_Integrations.CONFIG_FILE = Path(temporary_directory) / "servidores.json"
             try:
-                MCP_Integracoes.add_server("teste", "python", ["servidor.py"])
-                servers = MCP_Integracoes.list_servers()
-                MCP_Integracoes.remove_server("teste")
+                MCP_Integrations.add_server("teste", "python", ["servidor.py"])
+                servers = MCP_Integrations.list_servers()
+                MCP_Integrations.remove_server("teste")
             finally:
-                MCP_Integracoes.SERVERS_DIRECTORY = original_directory
-                MCP_Integracoes.CONFIG_FILE = original_file
+                MCP_Integrations.SERVERS_DIRECTORY = original_directory
+                MCP_Integrations.CONFIG_FILE = original_file
 
         self.assertEqual(servers[0]["nome"], "teste")
         self.assertEqual(servers[0]["argumentos"], ["servidor.py"])

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import Backup_Chat
 import Chat
-import Chat_Historico
+import Chat_History
 
 
 class HistoryTurnsTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class HistoryTurnsTests(unittest.TestCase):
             context = expected_history[start_time:]
             self.assertEqual(
                 prompt,
-                Chat_Historico.build_prompt(system_prompt, context, question),
+                Chat_History.build_prompt(system_prompt, context, question),
             )
             expected_history.extend((
                 {"papel": "usuario", "conteudo": question},
