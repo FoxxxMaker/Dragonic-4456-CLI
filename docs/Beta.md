@@ -2,14 +2,14 @@
 
 ## Release scope and evidence
 
-The supported target is Linux x86-64 with CPU inference, Python 3.12 and 3.13. Release only after the clean-install jobs for both supported Python versions pass. Additional distributions and hardware are not exhaustively validated.
+The supported target is Linux x86-64 with CPU inference, Python 3.12 and 3.13. The clean-install matrix passed for both supported Python versions on Ubuntu 24.04 in [GitHub Actions run 49704921402](https://github.com/FoxxxMaker/Dragonic-4456-CLI/actions/runs/49704921402). Require green checks on the final release commit. Additional distributions and hardware are not exhaustively validated.
 
 | Check | Evidence / status |
 |---|---|
-| Python 3.12 | Fresh venv on Fedora with Python 3.12.16 and locally cached binary wheels: dependency check, native CPU backend initialization, clean extracted-ZIP smoke test, diagnostics and real menu startup/shutdown passed. |
-| Python 3.13 | Interpreter unavailable on the local test machine; clean-install matrix job required before release. |
+| Python 3.12 | Ubuntu 24.04 clean-install CI passed; fresh venv on Fedora with Python 3.12.16 and locally cached binary wheels: dependency check, native CPU backend initialization, clean extracted-ZIP smoke test, diagnostics and real menu startup/shutdown passed. |
+| Python 3.13 | Ubuntu 24.04 clean-install CI passed (Python 3.13 was not installed on the local Fedora test machine). |
 | Unsupported interpreter | Python 3.15 explicitly rejected by revised Linux installer. |
-| Automated regressions | 97 tests passed locally on Python 3.12, including the spaced MCP tags and `/chats` regressions. |
+| Automated regressions | 97 tests passed locally on Python 3.12; the same clean-install test suite passed in CI on Python 3.12 and 3.13, including spaced MCP tags and `/chats` regressions. |
 | Model inference | Actual Linux sessions with SmolLM3 and Phi-4 Mini loaded and generated text in the previous revision; earlier Gemma tests also generated text. |
 | Benchmark | SmolLM3 Q4_K_M: 32 tokens in 2.13 s (15.05 tokens/s) on the maintainer's test PC; not a performance guarantee. |
 | Local tools | Direct calculator/clock verified in manual testing; Phi-4 Mini called the real clock automatically (confirmed in logs). SmolLM3 malformed tags motivated the final parser fix. A fresh-environment SmolLM3 inference test with the revised parser rejected a still-invalid model call without execution, then returned 356000 through the direct calculator and exited normally. |

@@ -4,7 +4,7 @@
 
 O Dragonic é um aplicativo de terminal para conversar com modelos de linguagem GGUF localmente, usando Python e `llama-cpp-python`. Após instalar as dependências e baixar um modelo, a inferência e as ferramentas locais funcionam sem uma API de IA hospedada.
 
-**Escopo da Beta: Linux x86-64, CPU, Python 3.12 ou 3.13.** Windows, Vulkan, CUDA, ROCm e Python 3.14/3.15 não fazem parte do suporte oficial desta Beta. A validação final requer instalação limpa nas duas versões do Python; consulte [o status de testes](Beta.md).
+**Escopo da Beta: Linux x86-64, CPU, Python 3.12 ou 3.13.** Windows, Vulkan, CUDA, ROCm e Python 3.14/3.15 não fazem parte do suporte oficial desta Beta. A instalação limpa foi aprovada nas duas versões pelo [GitHub Actions](https://github.com/FoxxxMaker/Dragonic-4456-CLI/actions/runs/49704921402); consulte [o status de testes](Beta.md).
 
 ## Instalação
 
@@ -82,7 +82,7 @@ O log fica em `logs/dragonic.log`; não há telemetria ou envio automático de c
 - Tool calling automático depende do modelo e do template; há apenas uma chamada de ferramenta por turno. SmolLM3 apresentou tags malformadas na revisão anterior; Phi-4 Mini executou o relógio automaticamente, confirmado no log.
 - RAM/VRAM são estimativas preventivas; não garantem ausência de travamentos. Não há suporte oficial a GPU, Windows nem entrada multilinha nesta Beta.
 - Tags de raciocínio, Markdown e LaTeX podem aparecer literalmente no terminal. O idioma da interface não muda o idioma do modelo. Logs, instaladores e scripts independentes permanecem essencialmente em inglês.
-- A instalação em Python 3.12.16 foi validada a partir de ZIP extraído em um ambiente novo com wheels locais, passando testes, inicialização nativa, diagnóstico e encerramento pelo menu; Python 3.13 depende da execução da matriz de instalação limpa. Consulte [Beta.md](Beta.md) para o status detalhado, limites, e checklist de testes.
+- A instalação em Python 3.12.16 foi validada a partir de ZIP extraído em um ambiente novo com wheels locais, passando testes, inicialização nativa, diagnóstico e encerramento pelo menu; Python 3.12 e 3.13 também passaram na matriz de instalação limpa do GitHub Actions em Ubuntu 24.04. Consulte [Beta.md](Beta.md) para o status detalhado, limites, e checklist de testes.
 
 Execute `.venv/bin/python -m unittest discover -s tests -v` para a suíte automatizada; `PYTHON=python3.12 bash tests/linux_clean_install.sh` (e depois `python3.13`) para o teste de instalação limpa a partir do ZIP. Gere seu pacote com `.venv/bin/python package_project.py`.
 
