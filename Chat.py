@@ -467,7 +467,7 @@ def chat(
             command = parts[0].lower() if parts else ""
             argument = parts[1] if len(parts) > 1 else ""
             if command in ("/profile", "/perfil"):
-                requested = argument.strip().lower()
+                requested = Profiles.PROFILE_ALIASES.get(argument.strip().lower(), argument.strip().lower())
                 if not requested:
                     output(tr("Active profile: {profile}. Available: coding, productivity, custom.").format(
                         profile=Profiles.PROFILE_NAMES.get(config.get("profile"), "Personalizado")
