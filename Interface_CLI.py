@@ -92,12 +92,12 @@ def show_config(configuration, output=print):
 def show_settings_categories(profile, output=print):
     panel(tr("settings categories"), [
         tr("Active profile: {profile}").format(profile=profile), "",
-        tr("[1] AI profile"),
-        tr("[2] Sampling"),
-        tr("[3] Context and generation"),
-        tr("[4] Model and performance"),
-        tr("[5] Instructions and output"),
-        tr("[6] Conversation backups"),
+        tr("[1] AI profile / Perfil de IA"),
+        tr("[2] Sampling / Amostragem"),
+        tr("[3] Context and generation / Contexto e geração"),
+        tr("[4] Model and performance / Modelo e desempenho"),
+        tr("[5] Instructions and output / Instruções e saída"),
+        tr("[6] Conversation backups / Backups"),
         tr("[B] Run model benchmark"),
         tr("[0] Back"),
     ], output)
