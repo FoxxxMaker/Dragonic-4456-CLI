@@ -89,6 +89,24 @@ def show_config(configuration, output=print):
     )
 
 
+def show_settings_categories(profile, output=print):
+    panel(tr("settings categories"), [
+        tr("Active profile: {profile}").format(profile=profile), "",
+        tr("[1] AI profile"),
+        tr("[2] Sampling"),
+        tr("[3] Context and generation"),
+        tr("[4] Model and performance"),
+        tr("[5] Instructions and output"),
+        tr("[6] Conversation backups"),
+        tr("[B] Run model benchmark"),
+        tr("[0] Back"),
+    ], output)
+
+
+def show_setting_group(title, rows, output=print):
+    panel(title, [*rows, "", tr("[0] Back")], output)
+
+
 def show_backups(summaries, output=print):
     panel(tr("saved chats"), summaries or [tr("No chat backups found.")], output)
 
