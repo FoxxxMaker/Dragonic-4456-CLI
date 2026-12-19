@@ -3,7 +3,7 @@
 Open **2 — System settings** in the main console. Instead of a long scrolling list,
 settings are grouped by topic:
 
-1. **AI profile:** Coding, Produtividade, Personalizado.
+1. **AI profile:** Coding, Productivity, Custom.
 2. **Sampling:** temperature, top_p, top_k, min_p, repeat_penalty, seed.
 3. **Context and generation:** max_tokens, n_ctx, history length.
 4. **Model and performance:** GPU layers, CPU threads, chat format.
@@ -24,7 +24,7 @@ changes from main menu option **6**.
 Changing a preset **does not** modify `n_ctx`, `n_gpu_layers`, `n_threads`, or
 `chat_format`. Those depend on the chosen model and computer. Changing one of
 a preset's generation parameters or the system prompt automatically switches
-to **Personalizado**, preserving your edits. Selecting Personalizado **does not
+to **Custom**, preserving your edits. Selecting Custom **does not
 restore previous values**; it keeps the currently active settings.
 
 Preset changes are saved in `Config.json`. They can be selected either in the
@@ -32,8 +32,8 @@ settings menu or interactively within a Prompt Toolkit chat:
 
 - `/profile` or `/perfil`: display the current profile.
 - `/profile coding`: activate Coding.
-- `/profile productivity`: activate Produtividade.
-- `/profile custom`: activate Personalizado.
+- `/profile productivity`: activate Productivity.
+- `/profile custom`: activate Custom.
 
 The equivalent `/perfil coding`, `/perfil productivity`, and
 `/perfil custom` commands also work. Completions are available in Prompt
@@ -73,3 +73,12 @@ settings. After editing them, load the model again to apply changes. The
 `text` chat format is a fallback, not a named template override. Prefer
 `auto` for instruct-tuned GGUF models with supported templates. No profile
 guarantees higher-quality answers or a particular level of RAM/VRAM usage.
+
+## Interface language
+
+The language selected in **6 — Language / Idioma** controls menu titles,
+settings categories, profile labels and all Prompt Toolkit command descriptions.
+Both `/profile` and `/perfil` remain valid command aliases in either language.
+English display text is used for `en_US`; Portuguese translations are used for
+`pt_BR`. To update localized labels, edit the gettext source catalog
+`locales/pt_BR/LC_MESSAGES/dragonic.po` and recompile its `.mo` file.

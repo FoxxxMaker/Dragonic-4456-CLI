@@ -470,7 +470,7 @@ def chat(
                 requested = Profiles.PROFILE_ALIASES.get(argument.strip().lower(), argument.strip().lower())
                 if not requested:
                     output(tr("Active profile: {profile}. Available: coding, productivity, custom.").format(
-                        profile=Profiles.PROFILE_NAMES.get(config.get("profile"), "Personalizado")
+                        profile=tr(Profiles.PROFILE_NAMES.get(config.get("profile"), "Custom"))
                     ))
                 elif requested in Profiles.PROFILE_NAMES:
                     try:
@@ -483,7 +483,7 @@ def chat(
                     if config.get("mcp_local_habilitado", True):
                         prompt_with_mcp += MCP.model_instruction()
                     output(tr("Active profile: {profile}.").format(
-                        profile=Profiles.PROFILE_NAMES[requested]
+                        profile=tr(Profiles.PROFILE_NAMES[requested])
                     ))
                 else:
                     output(tr("Unknown profile. Use coding, productivity, or custom."))
