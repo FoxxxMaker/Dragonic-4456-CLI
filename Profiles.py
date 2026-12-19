@@ -38,6 +38,13 @@ PRESETS = {
     },
 }
 
+PROFILE_ALIASES = {
+    "programacao": "coding",
+    "programação": "coding",
+    "produtividade": "productivity",
+    "personalizado": "custom",
+}
+
 PRESET_KEYS = frozenset().union(*(preset.keys() for preset in PRESETS.values()))
 
 
