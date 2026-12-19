@@ -12,7 +12,7 @@ PRESETS = {
         "system_prompt": (
             "You are Dragonic, a careful coding assistant. Prefer correct, simple "
             "solutions, explain assumptions, test edge cases, and never claim to "
-            "have executed code or tools unless you actually did."
+            "have executed code or tools unless you actually did. Reply in the user's language."
         ),
         "temperature": 0.15,
         "top_p": 0.9,
