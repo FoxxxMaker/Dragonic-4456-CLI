@@ -108,7 +108,7 @@ def validate_config(data):
         if type(result.get(key)) is not bool:
             errors.append(key)
             result[key] = DEFAULT_CONFIG[key]
-    if result.get("profile") not in Profiles.PROFILE_NAMES:
+    if not isinstance(result.get("profile"), str) or result["profile"] not in Profiles.PROFILE_NAMES:
         errors.append("profile")
         result["profile"] = "custom"
     if result.get("chat_format") not in ("auto", "text"):
