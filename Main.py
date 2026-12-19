@@ -45,6 +45,7 @@ try:
     import Benchmark
     import Model_Loader as MODEL_LOADER
     import Chat as CHAT
+    import Profiles as PROFILES
     import Check_Size as RESOURCE_CHECKS
     import Interface_CLI as INTERFACE
     import MCP_Integrations as MCP_INTEGRATIONS
@@ -92,10 +93,14 @@ def get_model():
     LOG.info("Loading model %s; n_ctx=%s; n_gpu_layers=%s",
              path.name, CHAT.config.get("n_ctx", 2048), CHAT.config.get("n_gpu_layers", 0))
     try:
+        model_options = {}
+        if CHAT.config.get("n_threads", 0) > 0:
+            model_options["n_threads"] = CHAT.config["n_threads"]
         model = MODEL_LOADER.load_model(
             path,
             CHAT.config.get("n_ctx", 2048),
             CHAT.config.get("n_gpu_layers", 0),
+            **model_options,
         )
     except (ImportError, OSError, RuntimeError, ValueError) as error:
         LOG.exception("Failed to load model %s", path.name)
@@ -109,7 +114,10 @@ def get_model():
 
 
 def _save_change(key, value):
-    validated_configuration = CHAT.validate_config({**CHAT.config, key: value})
+    proposed = {**CHAT.config, key: value}
+    if key in PROFILES.PRESET_KEYS and proposed.get("profile") != "custom":
+        proposed["profile"] = "custom"
+    validated_configuration = CHAT.validate_config(proposed)
     if validated_configuration.get(key) != value:
         INTERFACE.show_message(
             tr("Rejected value for {key}; check the limits in the documentation.").format(key=key)
@@ -141,52 +149,131 @@ def _edit_number(key, value_type, minimum, label):
     _save_change(key, value)
 
 
-def configure_system():
+SETTINGS_GROUPS = {
+    "2": ( "Sampling", [
+        ("temperature", "Temperature", "float", 0.0),
+        ("top_p", "Top P", "float", 0.01),
+        ("top_k", "Top K", "int", 0),
+        ("min_p", "Min P", "float", 0.0),
+        ("repeat_penalty", "Repeat penalty", "float", 0.1),
+        ("seed", "Seed (-1 = random)", "int", -1),
+    ]),
+    "3": ("Context and generation", [
+        ("max_tokens", "Maximum output tokens", "int", 1),
+        ("n_ctx", "Model context", "int", 128),
+        ("historico_max_mensagens", "Prompt history", "int", 0),
+    ]),
+    "4": ("Model and performance", [
+        ("n_gpu_layers", "GPU layers (-1 = all)", "int", -1),
+        ("n_threads", "CPU threads (0 = automatic)", "int", 0),
+        ("chat_format", "Chat format (auto/text)", "format", None),
+    ]),
+    "5": ("Instructions and output", [
+        ("system_prompt", "System prompt", "text", None),
+        ("stop", "Stop sequences", "stop", None),
+        ("echo", "Echo prompt", "bool", None),
+        ("mcp_local_habilitado", "Local MCP", "bool", None),
+    ]),
+    "6": ("Conversation backups", [
+        ("backup_chats_habilitado", "Save backups", "bool", None),
+        ("diretorio_backup_chats", "Backup folder", "text", None),
+    ]),
+}
+
+
+def _setting_value(key):
+    value = CHAT.config.get(key, CHAT.DEFAULT_CONFIG.get(key))
+    if isinstance(value, bool):
+        return tr("ENABLED") if value else tr("DISABLED")
+    if isinstance(value, list):
+        value = " | ".join(value) or tr("(none)")
+    return str(value).replace("\n", " ")[:44]
+
+
+def _change_setting(key, label, kind, minimum):
+    if kind in ("int", "float"):
+        _edit_number(key, int if kind == "int" else float, minimum, tr(label))
+        if key == "n_gpu_layers" and CHAT.config.get(key) and not MODEL_LOADER.gpu_available():
+            INTERFACE.show_message(tr(
+                "GPU layers were requested, but this llama-cpp-python build is CPU-only."
+            ))
+            input(tr("Press ENTER to continue: "))
+    elif kind == "bool":
+        _save_change(key, not CHAT.config.get(key, False))
+    elif kind == "format":
+        value = input(tr("Chat format (auto = GGUF template, text = plain prompt): ")).strip().lower()
+        if value in ("auto", "text"):
+            _save_change(key, value)
+        else:
+            INTERFACE.show_message(tr("Choose auto or text."))
+            input(tr("Press ENTER to continue: "))
+    elif kind == "stop":
+        value = input(tr("Stop sequences separated by | (empty clears all): "))
+        _save_change(key, [item.strip() for item in value.split("|") if item.strip()])
+    elif kind == "text":
+        value = input(tr("New value for {label}: ").format(label=tr(label))).strip()
+        if value:
+            _save_change(key, value)
+
+
+def _configure_group(group_id):
+    title, fields = SETTINGS_GROUPS[group_id]
     while True:
         INTERFACE.clear_screen()
-        INTERFACE.show_config(CHAT.config)
-        choice = input(tr("Select a field to change: ")).strip().lower()
+        rows = [f"[{index}] {tr(label)}: {_setting_value(key)}"
+                for index, (key, label, _, _) in enumerate(fields, 1)]
+        INTERFACE.show_setting_group(tr(title), rows)
+        choice = input(tr("Select a field to change: ")).strip()
+        if choice == "0":
+            return
+        if choice.isdecimal() and 1 <= int(choice) <= len(fields):
+            _change_setting(*fields[int(choice) - 1])
+        else:
+            INTERFACE.show_message(tr("Invalid option."))
+            input(tr("Press ENTER to continue: "))
+
+
+def _configure_profile():
+    while True:
+        INTERFACE.clear_screen()
+        active = PROFILES.PROFILE_NAMES.get(CHAT.config.get("profile", "custom"), "Personalizado")
+        INTERFACE.show_setting_group(tr("AI profile"), [
+            tr("Active profile: {profile}").format(profile=active), "",
+            "[1] Coding", "[2] Produtividade", "[3] Personalizado",
+        ])
+        choice = input(tr("Select a profile: ")).strip()
+        if choice == "0":
+            return
+        name = {"1": "coding", "2": "productivity", "3": "custom"}.get(choice)
+        if name is None:
+            INTERFACE.show_message(tr("Invalid option."))
+            input(tr("Press ENTER to continue: "))
+            continue
+        try:
+            CHAT.select_profile(name)
+        except (OSError, ValueError, TypeError) as error:
+            INTERFACE.show_message(tr("Could not save the configuration: {error}").format(error=error))
+        else:
+            INTERFACE.show_message(tr("Active profile: {profile}.").format(
+                profile=PROFILES.PROFILE_NAMES[name]
+            ))
+        input(tr("Press ENTER to continue: "))
+
+
+def configure_system():
+    """Compact category menu; individual parameters appear only on selection."""
+    while True:
+        INTERFACE.clear_screen()
+        INTERFACE.show_settings_categories(
+            PROFILES.PROFILE_NAMES.get(CHAT.config.get("profile", "custom"), "Personalizado")
+        )
+        choice = input(tr("Select a settings category: ")).strip().lower()
         if choice == "0":
             return
         if choice == "1":
-            value = input(tr("New system prompt: ")).strip()
-            if value:
-                _save_change("system_prompt", value)
-        elif choice == "2":
-            _edit_number("temperature", float, 0.0, tr("temperature"))
-        elif choice == "3":
-            _edit_number("max_tokens", int, 1, tr("maximum tokens"))
-        elif choice == "4":
-            _edit_number("n_ctx", int, 128, tr("model context"))
-        elif choice == "5":
-            _edit_number("historico_max_mensagens", int, 0, tr("prompt history"))
-        elif choice == "6":
-            value = input(tr("Stop sequences separated by | (empty clears all): "))
-            _save_change("stop", [item.strip() for item in value.split("|") if item.strip()])
-        elif choice == "7":
-            _save_change("echo", not CHAT.config["echo"])
-        elif choice == "8":
-            _save_change("backup_chats_habilitado", not CHAT.config.get("backup_chats_habilitado", True))
-        elif choice == "9":
-            value = input(tr("Backup folder: ")).strip()
-            if value:
-                _save_change("diretorio_backup_chats", value)
-        elif choice == "10":
-            try:
-                layers = int(input(tr("Vulkan/CUDA GPU layers (-1 for all, 0 for CPU): ")).strip())
-                if layers < -1:
-                    raise ValueError
-            except ValueError:
-                INTERFACE.show_message(tr("Use -1, 0, or a positive integer."))
-                input(tr("Press ENTER to continue: "))
-                continue
-            _save_change("n_gpu_layers", layers)
-            if layers and not MODEL_LOADER.gpu_available():
-                INTERFACE.show_message(
-                    tr("Configuration saved, but the current wheel is still CPU-only. "
-                    "Run install_windows.ps1 -Backend Vulkan or -Backend CUDA.")
-                )
-                input(tr("Press ENTER to continue: "))
+            _configure_profile()
+        elif choice in SETTINGS_GROUPS:
+            _configure_group(choice)
         elif choice == "b":
             loaded = get_model()
             if loaded is not None:
