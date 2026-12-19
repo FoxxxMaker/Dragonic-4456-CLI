@@ -16,7 +16,7 @@ EXCLUDED_SUFFIXES = {".gguf", ".bin", ".pyc", ".pyo", ".log", ".tmp", ".pem", ".
 ROOT_FILES = {
     "Backup_Chat.py", "Benchmark.py", "Model_Loader.py", "Chat.py", "Chat_History.py",
     "Check_Size.py", "Config.json", "Diagnostics.py", "package_project.py", "Interface_CLI.py",
-    "LICENSE", "Main.py", "MCP_Integrations.py", "MCP_Local.py", "README.md",
+    "LICENSE", "Main.py", "Profiles.py", "MCP_Integrations.py", "MCP_Local.py", "README.md",
     "install_linux.sh", "install_windows.ps1", "requirements.txt", "Commands.json", "i18n.py"
 }
 DISTRIBUTION_CONFIG = {
@@ -31,6 +31,16 @@ DISTRIBUTION_CONFIG = {
     "temperature": 0.2,
     "stop": [],
     "echo": False,
+    "n_gpu_layers": 0,
+    "mcp_local_habilitado": True,
+    "profile": "custom",
+    "top_p": 0.95,
+    "top_k": 40,
+    "min_p": 0.05,
+    "repeat_penalty": 1.1,
+    "seed": -1,
+    "n_threads": 0,
+    "chat_format": "auto",
 }
 
 
