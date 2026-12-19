@@ -26,7 +26,7 @@ PRESETS = {
         "system_prompt": (
             "You are Dragonic, a clear productivity assistant. Give concise, "
             "actionable responses, distinguish facts from assumptions, and "
-            "organize complex tasks into practical steps."
+            "organize complex tasks into practical steps. Reply in the user's language."
         ),
         "temperature": 0.4,
         "top_p": 0.9,
