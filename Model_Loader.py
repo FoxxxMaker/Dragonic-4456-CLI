@@ -70,7 +70,7 @@ def configure_template(model, path):
     model._dragonic_formatter = formatter
 
 
-def load_model(path, n_ctx=2048, n_gpu_layers=0):
+def load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0):
     # Import the native dependency only when a model is actually used.
     # This lets selection functions and tests run without initializing llama.cpp.
     from llama_cpp import Llama
@@ -88,12 +88,16 @@ def load_model(path, n_ctx=2048, n_gpu_layers=0):
             return None
         if response.strip().lower() not in ("y", "s"):
             return None
-    llm = Llama(
-        model_path=str(path),
-        n_ctx=n_ctx,
-        n_gpu_layers=n_gpu_layers,
-        verbose=False,
-    )
+    options = {
+        "model_path": str(path),
+        "n_ctx": n_ctx,
+        "n_gpu_layers": n_gpu_layers,
+        "verbose": False,
+    }
+    # A zero setting allows llama-cpp-python to choose its own thread count.
+    if n_threads:
+        options["n_threads"] = n_threads
+    llm = Llama(**options)
     try:
         configure_template(llm, path)
     except Exception:

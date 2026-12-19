@@ -2,6 +2,7 @@ import json
 import logging
 import time
 import Benchmark
+import Profiles
 from pathlib import Path
 from i18n import DEFAULT_LANGUAGE, is_supported, set_language, tr
 
@@ -34,6 +35,14 @@ DEFAULT_CONFIG = {
     "echo": False,
     "n_gpu_layers": 0,
     "mcp_local_habilitado": True,
+    "profile": "custom",
+    "top_p": 0.95,
+    "top_k": 40,
+    "min_p": 0.05,
+    "repeat_penalty": 1.1,
+    "seed": -1,
+    "n_threads": 0,
+    "chat_format": "auto",
 }
 
 CONFIG_LIMITS = {
@@ -42,6 +51,12 @@ CONFIG_LIMITS = {
     "historico_max_mensagens": (0, 10000),
     "temperature": (0.0, 5.0),
     "n_gpu_layers": (-1, 4096),
+    "top_p": (0.01, 1.0),
+    "top_k": (0, 10000),
+    "min_p": (0.0, 1.0),
+    "repeat_penalty": (0.1, 3.0),
+    "seed": (-1, 2147483647),
+    "n_threads": (0, 256),
 }
 
 
@@ -71,7 +86,7 @@ def validate_config(data):
         errors.extend(unknown)
     for key, (minimum, maximum) in CONFIG_LIMITS.items():
         value = result.get(key)
-        valid_type = type(value) is int if key != "temperature" else type(value) in (int, float)
+        valid_type = type(value) in (int, float) if key in ("temperature", "top_p", "min_p", "repeat_penalty") else type(value) is int
         if not valid_type or not minimum <= value <= maximum:
             errors.append(key)
             result[key] = DEFAULT_CONFIG[key]
@@ -93,6 +108,12 @@ def validate_config(data):
         if type(result.get(key)) is not bool:
             errors.append(key)
             result[key] = DEFAULT_CONFIG[key]
+    if not isinstance(result.get("profile"), str) or result["profile"] not in Profiles.PROFILE_NAMES:
+        errors.append("profile")
+        result["profile"] = "custom"
+    if result.get("chat_format") not in ("auto", "text"):
+        errors.append("chat_format")
+        result["chat_format"] = "auto"
     stop = result.get("stop")
     if not isinstance(stop, list) or len(stop) > 100 or any(
         not isinstance(item, str) or len(item) > 500 for item in stop
@@ -137,6 +158,38 @@ def save_config():
     set_language(config.get("language", DEFAULT_LANGUAGE))
 
 
+def select_profile(name):
+    """Persist a profile change, rolling back changes if saving fails."""
+    if name not in Profiles.PROFILE_NAMES:
+        return False
+    previous = config.copy()
+    Profiles.apply_profile(config, name)
+    validated = validate_config(config)
+    config.clear()
+    config.update(validated)
+    try:
+        save_config()
+    except (OSError, ValueError, TypeError):
+        config.clear()
+        config.update(previous)
+        raise
+    return True
+
+
+def _generation_kwargs():
+    """Common options for text, chat, and MCP tool calling."""
+    return {
+        "max_tokens": config.get("max_tokens", DEFAULT_CONFIG["max_tokens"]),
+        "temperature": config.get("temperature", DEFAULT_CONFIG["temperature"]),
+        "top_p": config.get("top_p", DEFAULT_CONFIG["top_p"]),
+        "top_k": config.get("top_k", DEFAULT_CONFIG["top_k"]),
+        "min_p": config.get("min_p", DEFAULT_CONFIG["min_p"]),
+        "repeat_penalty": config.get("repeat_penalty", DEFAULT_CONFIG["repeat_penalty"]),
+        "seed": None if config.get("seed", -1) == -1 else config["seed"],
+        "stop": config.get("stop", []),
+    }
+
+
 def show_history(history, output=print):
     if not history:
         return
@@ -148,25 +201,14 @@ def show_history(history, output=print):
 
 
 def _generate(model, prompt):
-    response = model(
-        prompt=prompt,
-        max_tokens=config["max_tokens"],
-        temperature=config["temperature"],
-        stop=config["stop"],
-        echo=config["echo"],
-    )
+    response = model(prompt=prompt, **_generation_kwargs(), echo=config["echo"])
     try:
         return response["choices"][0]["text"].strip()
     except (KeyError, IndexError, TypeError, AttributeError) as error:
         raise RuntimeError(tr("The backend returned an invalid text response.")) from error
 
 def _generate_chat(model, messages):
-    response = model.create_chat_completion(
-        messages=messages,
-        max_tokens=config["max_tokens"],
-        temperature=config["temperature"],
-        stop=config["stop"],
-    )
+    response = model.create_chat_completion(messages=messages, **_generation_kwargs())
     try:
         content = response["choices"][0]["message"].get("content", "")
         if not isinstance(content, str):
@@ -219,7 +261,7 @@ def _generate_chat_with_tools(model, messages, enabled, options=None):
     try:
         response = model.create_chat_completion(
             messages=messages, **options,
-            max_tokens=config["max_tokens"], temperature=config["temperature"], stop=config["stop"],
+            **_generation_kwargs(),
         )
         message = response["choices"][0]["message"]
         calls = message.get("tool_calls") or []
@@ -239,6 +281,8 @@ def _generate_chat_with_tools(model, messages, enabled, options=None):
 
 
 def _has_gguf_template(model):
+    if config.get("chat_format", "auto") == "text":
+        return False
     from Model_Loader import embedded_template
     return getattr(model, "_dragonic_formatter", None) is not None or embedded_template(model) is not None
 
@@ -420,8 +464,30 @@ def chat(
                 continue
 
             parts = question.split(maxsplit=1)
-            command = parts[0] if parts else ""
+            command = parts[0].lower() if parts else ""
             argument = parts[1] if len(parts) > 1 else ""
+            if command in ("/profile", "/perfil"):
+                requested = Profiles.PROFILE_ALIASES.get(argument.strip().lower(), argument.strip().lower())
+                if not requested:
+                    output(tr("Active profile: {profile}. Available: coding, productivity, custom.").format(
+                        profile=Profiles.PROFILE_NAMES.get(config.get("profile"), "Personalizado")
+                    ))
+                elif requested in Profiles.PROFILE_NAMES:
+                    try:
+                        select_profile(requested)
+                    except (OSError, ValueError, TypeError) as error:
+                        output(tr("Could not save the configuration: {error}").format(error=error))
+                        continue
+                    system_prompt = config["system_prompt"]
+                    prompt_with_mcp = system_prompt
+                    if config.get("mcp_local_habilitado", True):
+                        prompt_with_mcp += MCP.model_instruction()
+                    output(tr("Active profile: {profile}.").format(
+                        profile=Profiles.PROFILE_NAMES[requested]
+                    ))
+                else:
+                    output(tr("Unknown profile. Use coding, productivity, or custom."))
+                continue
             if (command in ("/current_time", "/hora_atual") and not argument) or command in ("/calculate", "/calcular"):
                 mcp_enabled = config.get("mcp_local_habilitado", True)
                 if not mcp_enabled:

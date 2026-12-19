@@ -11,5 +11,13 @@
   "stop": [],
   "echo": false,
   "n_gpu_layers": 0,
-  "mcp_local_habilitado": true
+  "mcp_local_habilitado": true,
+  "profile": "custom",
+  "top_p": 0.95,
+  "top_k": 40,
+  "min_p": 0.05,
+  "repeat_penalty": 1.1,
+  "seed": -1,
+  "n_threads": 0,
+  "chat_format": "auto"
 }
