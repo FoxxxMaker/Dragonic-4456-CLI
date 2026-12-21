@@ -2,8 +2,8 @@
 
 PROFILE_NAMES = {
     "coding": "Coding",
-    "productivity": "Produtividade",
-    "custom": "Personalizado",
+    "productivity": "Productivity",
+    "custom": "Custom",
 }
 
 # Presets intentionally do not change RAM/VRAM usage or model-specific templates.

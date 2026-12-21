@@ -147,6 +147,67 @@ class LocalizationTests(unittest.TestCase):
         self.assertIn("/calculate", completer.words)
         self.assertIn("/calcular", completer.words)
 
+    def test_profile_completions_follow_selected_language(self):
+        expected = {
+            "en_US": (
+                "Switch to Productivity profile",
+                "Switch to Custom profile",
+                "Show active AI profile and choices",
+            ),
+            "pt_BR": (
+                "Mudar para o perfil Produtividade",
+                "Mudar para o perfil Personalizado",
+                "Mostrar o perfil de IA ativo e as opções",
+            ),
+        }
+        for language, labels in expected.items():
+            with self.subTest(language=language):
+                i18n.set_language(language)
+                with patch.object(Chat, "config", {
+                    **Chat.DEFAULT_CONFIG, "language": language,
+                    "backup_chats_habilitado": False,
+                }), patch("prompt_toolkit.PromptSession", return_value=SimpleNamespace(
+                    prompt=lambda _: "/exit")) as session:
+                    Chat.chat(object(), output=lambda _: None)
+                completer = session.call_args.kwargs["completer"]
+                self.assertEqual(completer.meta_dict["/profile productivity"], labels[0])
+                self.assertEqual(completer.meta_dict["/perfil produtividade"], labels[0])
+                self.assertEqual(completer.meta_dict["/profile custom"], labels[1])
+                self.assertEqual(completer.meta_dict["/perfil personalizado"], labels[1])
+                self.assertEqual(completer.meta_dict["/perfil"], labels[2])
+                self.assertEqual(len(completer.meta_dict), len(Chat.commands))
+
+    def test_settings_menus_are_fully_localized(self):
+        import Profiles
+        for language, profile_name, category, sampling, option, profile_choice in (
+            ("en_US", "Productivity", "[1] AI profile", "[2] Sampling",
+             "Temperature", "[2] Productivity"),
+            ("pt_BR", "Produtividade", "[1] Perfil de IA", "[2] Amostragem",
+             "Temperatura", "[2] Produtividade"),
+        ):
+            with self.subTest(language=language):
+                i18n.set_language(language)
+                output = []
+                Interface_CLI.show_settings_categories(profile_name, output=output.append)
+                screen = "\n".join(output)
+                self.assertIn(category, screen)
+                self.assertIn(sampling, screen)
+                self.assertNotIn(" / Perfil de IA", screen)
+                with patch.object(Main.INTERFACE, "clear_screen"), \
+                     patch.object(Main.INTERFACE, "show_setting_group") as view, \
+                     patch("builtins.input", return_value="0"):
+                    Main._configure_group("2")
+                self.assertIn(option, " ".join(view.call_args.args[1]))
+                active = {**Chat.DEFAULT_CONFIG, "profile": "productivity"}
+                with patch.object(Chat, "config", active), \
+                     patch.object(Main.INTERFACE, "clear_screen"), \
+                     patch.object(Main.INTERFACE, "show_setting_group") as view, \
+                     patch("builtins.input", return_value="0"):
+                    Main._configure_profile()
+                self.assertIn(profile_choice, view.call_args.args[1])
+                self.assertIn(profile_name, view.call_args.args[1][0])
+
+
     def test_catalogs_and_default_language_are_packaged(self):
         files = package_project._project_files()
         self.assertIn("i18n.py", files)

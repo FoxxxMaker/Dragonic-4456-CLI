@@ -502,3 +502,156 @@ msgstr "a raiz precisa ser um objeto JSON"
 #, python-brace-format
 msgid "{tokens} tokens in {duration:.2f}s ({speed:.2f} tokens/s)."
 msgstr "{tokens} tokens em {duration:.2f}s ({speed:.2f} tokens/s)."
+
+msgid "Productivity"
+msgstr "Produtividade"
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "Coding"
+msgstr "Coding"
+
+msgid "Show active AI profile and choices"
+msgstr "Mostrar o perfil de IA ativo e as opções"
+
+msgid "Switch to Coding profile"
+msgstr "Mudar para o perfil Coding"
+
+msgid "Switch to Productivity profile"
+msgstr "Mudar para o perfil Produtividade"
+
+msgid "Switch to Custom profile"
+msgstr "Mudar para o perfil Personalizado"
+
+msgid "settings categories"
+msgstr "categorias de configurações"
+
+msgid "Active profile: {profile}"
+msgstr "Perfil ativo: {profile}"
+
+msgid "Active profile: {profile}."
+msgstr "Perfil ativo: {profile}."
+
+msgid "Active profile: {profile}. Available: coding, productivity, custom."
+msgstr "Perfil ativo: {profile}. Opções: coding, productivity, custom."
+
+msgid "Unknown profile. Use coding, productivity, or custom."
+msgstr "Perfil desconhecido. Use coding, productivity ou custom."
+
+msgid "AI profile"
+msgstr "Perfil de IA"
+
+msgid "Select a profile: "
+msgstr "Selecione um perfil: "
+
+msgid "Select a settings category: "
+msgstr "Selecione uma categoria de configurações: "
+
+msgid "[1] Coding"
+msgstr "[1] Coding"
+
+msgid "[2] Productivity"
+msgstr "[2] Produtividade"
+
+msgid "[3] Custom"
+msgstr "[3] Personalizado"
+
+msgid "[1] AI profile"
+msgstr "[1] Perfil de IA"
+
+msgid "[2] Sampling"
+msgstr "[2] Amostragem"
+
+msgid "[3] Context and generation"
+msgstr "[3] Contexto e geração"
+
+msgid "[4] Model and performance"
+msgstr "[4] Modelo e desempenho"
+
+msgid "[5] Instructions and output"
+msgstr "[5] Instruções e saída"
+
+msgid "[6] Conversation backups"
+msgstr "[6] Backups de conversas"
+
+msgid "[B] Run model benchmark"
+msgstr "[B] Executar benchmark do modelo"
+
+msgid "Sampling"
+msgstr "Amostragem"
+
+msgid "Temperature"
+msgstr "Temperatura"
+
+msgid "Top P"
+msgstr "Top P"
+
+msgid "Top K"
+msgstr "Top K"
+
+msgid "Min P"
+msgstr "Min P"
+
+msgid "Repeat penalty"
+msgstr "Penalidade de repetição"
+
+msgid "Seed (-1 = random)"
+msgstr "Semente (-1 = aleatória)"
+
+msgid "Context and generation"
+msgstr "Contexto e geração"
+
+msgid "Maximum output tokens"
+msgstr "Máximo de tokens de saída"
+
+msgid "Model context"
+msgstr "Contexto do modelo"
+
+msgid "Prompt history"
+msgstr "Histórico no prompt"
+
+msgid "Model and performance"
+msgstr "Modelo e desempenho"
+
+msgid "GPU layers (-1 = all)"
+msgstr "Camadas na GPU (-1 = todas)"
+
+msgid "CPU threads (0 = automatic)"
+msgstr "Threads da CPU (0 = automático)"
+
+msgid "Chat format (auto/text)"
+msgstr "Formato do chat (auto/text)"
+
+msgid "Instructions and output"
+msgstr "Instruções e saída"
+
+msgid "System prompt"
+msgstr "Prompt de sistema"
+
+msgid "Stop sequences"
+msgstr "Sequências de parada"
+
+msgid "Echo prompt"
+msgstr "Repetir o prompt (echo)"
+
+msgid "Local MCP"
+msgstr "MCP local"
+
+msgid "Conversation backups"
+msgstr "Backups de conversas"
+
+msgid "Save backups"
+msgstr "Salvar backups"
+
+msgid "Backup folder"
+msgstr "Pasta de backups"
+
+msgid "GPU layers were requested, but this llama-cpp-python build is CPU-only."
+msgstr "Foram solicitadas camadas na GPU, mas esta versão do llama-cpp-python oferece apenas CPU."
+
+msgid "Chat format (auto = GGUF template, text = plain prompt): "
+msgstr "Formato do chat (auto = template GGUF, text = prompt simples): "
+
+msgid "Choose auto or text."
+msgstr "Escolha auto ou text."

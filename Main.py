@@ -236,10 +236,10 @@ def _configure_group(group_id):
 def _configure_profile():
     while True:
         INTERFACE.clear_screen()
-        active = PROFILES.PROFILE_NAMES.get(CHAT.config.get("profile", "custom"), "Personalizado")
+        active = tr(PROFILES.PROFILE_NAMES.get(CHAT.config.get("profile", "custom"), "Custom"))
         INTERFACE.show_setting_group(tr("AI profile"), [
             tr("Active profile: {profile}").format(profile=active), "",
-            "[1] Coding", "[2] Produtividade", "[3] Personalizado",
+            tr("[1] Coding"), tr("[2] Productivity"), tr("[3] Custom"),
         ])
         choice = input(tr("Select a profile: ")).strip()
         if choice == "0":
@@ -255,7 +255,7 @@ def _configure_profile():
             INTERFACE.show_message(tr("Could not save the configuration: {error}").format(error=error))
         else:
             INTERFACE.show_message(tr("Active profile: {profile}.").format(
-                profile=PROFILES.PROFILE_NAMES[name]
+                profile=tr(PROFILES.PROFILE_NAMES[name])
             ))
         input(tr("Press ENTER to continue: "))
 
@@ -265,7 +265,7 @@ def configure_system():
     while True:
         INTERFACE.clear_screen()
         INTERFACE.show_settings_categories(
-            PROFILES.PROFILE_NAMES.get(CHAT.config.get("profile", "custom"), "Personalizado")
+            tr(PROFILES.PROFILE_NAMES.get(CHAT.config.get("profile", "custom"), "Custom"))
         )
         choice = input(tr("Select a settings category: ")).strip().lower()
         if choice == "0":
