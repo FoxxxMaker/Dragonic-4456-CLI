@@ -10,7 +10,10 @@ param(
     [ValidateSet('CPU', 'Vulkan', 'CUDA', 'Auto')]
     [string]$Backend = 'CPU',
     [ValidateSet('cu118', 'cu121', 'cu122', 'cu123', 'cu124', 'cu125', 'cu130', 'cu132')]
-    [string]$CudaVersion = 'cu124'
+    [string]$CudaVersion = 'cu124',
+    [ValidateSet('Auto', '3.12', '3.13')]
+    [string]$PythonVersion = 'Auto',
+    [switch]$Launch
 )
 
 Set-StrictMode -Version Latest
@@ -42,48 +45,47 @@ elseif ($effectiveBackend -eq 'CUDA') {
 else {
     'https://abetlen.github.io/llama-cpp-python/whl/cpu'
 }
-$checkPython = "import sys, struct; print('Python:', sys.version.split()[0], 'architecture:', struct.calcsize('P') * 8, 'bits'); sys.exit(0 if (3, 12) <= sys.version_info[:2] <= (3, 13) and struct.calcsize('P') == 8 else 1)"
+$checkPython = "import sys, struct, platform; print('Python:', sys.version.split()[0], 'architecture:', platform.machine(), struct.calcsize('P') * 8, 'bits'); sys.exit(0 if sys.version_info[:2] in ((3,12),(3,13)) and struct.calcsize('P') == 8 and platform.machine().lower() in ('amd64','x86_64') and (sys.argv[1] == 'Auto' or '.'.join(map(str,sys.version_info[:2])) == sys.argv[1]) else 1)"
 
 if ($env:OS -ne 'Windows_NT') {
     throw 'This installer is for Windows. See the README for Linux.'
 }
+$env:PYTHONUTF8 = '1'
 
-if (-not (Test-Path $venvPython)) {
+if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
+    if (Test-Path -LiteralPath $venvDir) {
+        throw 'An incomplete .venv already exists. Rename only that environment after checking its contents, then retry.'
+    }
+    $pythonCommand = $null
+    $pythonArgs = @()
+    $versions = if ($PythonVersion -eq 'Auto') { @('3.12', '3.13') } else { @($PythonVersion) }
     if (Get-Command 'py' -ErrorAction SilentlyContinue) {
-        $pythonCommand = 'py'
-        $pythonArgs = @('-3.12')
-        & $pythonCommand @pythonArgs -c $checkPython
-        if ($LASTEXITCODE -ne 0) {
-            $pythonArgs = @('-3.13')
-            & $pythonCommand @pythonArgs -c $checkPython
-        }
-        if ($LASTEXITCODE -ne 0) {
-            throw 'The py launcher could not find Python 3.12 or 3.13 x64. Install one of these versions.'
+        foreach ($version in $versions) {
+            & py "-$version-64" -c $checkPython $version
+            if ($LASTEXITCODE -eq 0) {
+                $pythonCommand = 'py'
+                $pythonArgs = @("-$version-64")
+                break
+            }
         }
     }
-    elseif (Get-Command 'python' -ErrorAction SilentlyContinue) {
-        $pythonCommand = 'python'
-        $pythonArgs = @()
+    if (-not $pythonCommand -and (Get-Command 'python' -ErrorAction SilentlyContinue)) {
+        & python -c $checkPython $PythonVersion
+        if ($LASTEXITCODE -eq 0) { $pythonCommand = 'python' }
     }
-    else {
-        throw 'Python not found. Install Python 3.12 x64 and enable the py or python command.'
+    if (-not $pythonCommand) {
+        throw 'Python 3.12 or 3.13 x86-64 not found. Install CPython from https://www.python.org/downloads/windows/ and retry.'
     }
-
-    & $pythonCommand @pythonArgs -c $checkPython
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Use 64-bit Python 3.12 or 3.13 (recommended: Python 3.12 x64).'
-    }
-
     Write-Host 'Creating virtual environment in .venv ...'
     & $pythonCommand @pythonArgs -m venv $venvDir
     if ($LASTEXITCODE -ne 0) {
-        throw 'Failed to create .venv. Check that the venv module is available.'
+        throw 'Failed to create .venv. Check folder write access and that the venv module is available.'
     }
 }
 
-& $venvPython -c $checkPython
+& $venvPython -c $checkPython $PythonVersion
 if ($LASTEXITCODE -ne 0) {
-    throw 'The existing .venv uses an incompatible Python version. Remove .venv and run this script again.'
+    throw 'The existing .venv uses an incompatible Python. Rename only .venv after checking its contents, then retry.'
 }
 
 if ($effectiveBackend -eq 'CUDA') {
@@ -99,23 +101,43 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Failed to update pip. Check the internet connection.'
 }
 
-Write-Host "Installing $effectiveBackend wheels (without compiling C/C++) ..."
-& $venvPython -m pip install --only-binary=:all: --force-reinstall --extra-index-url $wheelIndex -r $requirements
+# Resolve the pinned Windows native package from the chosen upstream wheel
+# index only. --extra-index-url can select a wheel from the wrong backend.
+$nativeLine = Get-Content -LiteralPath $requirements | Where-Object { $_ -match '^llama-cpp-python==[^;]+;.*win32' }
+if (@($nativeLine).Count -ne 1) { throw 'Missing or ambiguous Windows llama-cpp-python pin.' }
+$nativeRequirement = ($nativeLine -split ';')[0].Trim()
+Write-Host "Installing pinned $effectiveBackend native wheel ..."
+& $venvPython -m pip --isolated install --only-binary=:all: --no-deps --force-reinstall --index-url $wheelIndex $nativeRequirement
 if ($LASTEXITCODE -ne 0) {
-    throw "No compatible $effectiveBackend wheel found or download failed. Check Python x64, network, and access to the official index. This script does not compile C++."
+    throw "Could not install $nativeRequirement from $wheelIndex. Check the supported architecture, Python version and network. No C++ compilation was attempted."
+}
+Write-Host 'Installing remaining pinned dependencies ...'
+& $venvPython -m pip --isolated install --only-binary=:all: --index-url https://pypi.org/simple -r $requirements
+if ($LASTEXITCODE -ne 0) {
+    throw 'Dependency installation failed. Review the pip error above. The environment is preserved; retry after correcting the cause.'
 }
 
 Write-Host 'Checking dependencies and native library loading ...'
+& $venvPython -c "import sys; sys.path.insert(0, sys.argv[1]); from Diagnostics import windows_native_runtime; print('System MSVC runtime:', windows_native_runtime())" $PSScriptRoot
+if ($LASTEXITCODE -ne 0) { throw 'Windows runtime diagnostic failed.' }
 & $venvPython -m pip check
 if ($LASTEXITCODE -ne 0) {
     throw 'Inconsistent dependencies in the virtual environment.'
 }
 
-& $venvPython -c "import sys; from llama_cpp import Llama, llama_supports_gpu_offload; import colorama; gpu = llama_supports_gpu_offload(); print('GPU offload:', gpu); sys.exit(0 if sys.argv[1] == 'CPU' or gpu else 1)" $effectiveBackend
+& $venvPython -c "import sys; from llama_cpp import Llama, llama_backend_init, llama_backend_free, llama_supports_gpu_offload; import colorama, prompt_toolkit; llama_backend_init(); gpu = llama_supports_gpu_offload(); llama_backend_free(); print('GPU offload:', gpu); sys.exit(0 if sys.argv[1] == 'CPU' or gpu else 1)" $effectiveBackend
 if ($LASTEXITCODE -ne 0) {
-    throw 'Import failed. Check Windows DLLs and the Visual C++ Redistributable; no compilation was performed.'
+    throw 'Native backend check failed. Review the traceback above. For missing MSVC runtime, use the official x64 Visual C++ Redistributable: https://aka.ms/vc14/vc_redist.x64.exe . GPU backends may also require matching drivers/runtime. Do not download individual DLLs.'
 }
+
+& $venvPython -c "import sys; sys.path.insert(0, sys.argv[1]); import Main; print('Dragonic CLI imports OK')" $PSScriptRoot
+if ($LASTEXITCODE -ne 0) { throw 'Dragonic CLI initialization failed. See the traceback above.' }
 
 Write-Host ''
 Write-Host 'Installation complete! To start:'
 Write-Host '  .\.venv\Scripts\python.exe Main.py'
+
+if ($Launch) {
+    & $venvPython (Join-Path $PSScriptRoot 'Main.py')
+    if ($LASTEXITCODE -ne 0) { throw 'Dragonic CLI exited with an error.' }
+}

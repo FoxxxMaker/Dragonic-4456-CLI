@@ -1,3 +1,4 @@
+import os
 import tempfile
 import subprocess
 import unittest
@@ -109,6 +110,7 @@ class StructuredContextTests(unittest.TestCase):
 
 
 class PackageAndDiagnosticsTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "Linux installer only")
     def test_linux_installer_rejects_unsupported_cuda_index(self):
         installer = Path(__file__).resolve().parents[1] / "install_linux.sh"
         result = subprocess.run(["bash", str(installer), "--backend", "cuda", "--cuda-version", "cu126"],

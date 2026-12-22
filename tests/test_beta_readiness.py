@@ -1,3 +1,4 @@
+import os
 import json
 import subprocess
 import sys
@@ -154,6 +155,7 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual(config["system_prompt"], package_project.DISTRIBUTION_CONFIG["system_prompt"])
 
 
+@unittest.skipIf(os.name == "nt", "Linux installer only")
 class LinuxInstallerTests(unittest.TestCase):
     def test_help_does_not_install_or_modify_environment(self):
         installer = Path(__file__).resolve().parents[1] / "install_linux.sh"

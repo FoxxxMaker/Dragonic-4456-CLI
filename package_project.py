@@ -41,6 +41,8 @@ DISTRIBUTION_CONFIG = {
     "seed": -1,
     "n_threads": 0,
     "chat_format": "auto",
+    "models_directory": "Models",
+    "last_model_path": "",
 }
 
 

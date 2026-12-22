@@ -49,3 +49,22 @@ From a source checkout or extracted package, run `PYTHON=python3.12 bash tests/l
 ## Unsupported / experimental platforms
 
 The Windows installer and GPU-related options remain in the repository for development, but Windows, Vulkan, CUDA, and ROCm are not supported in the first Linux CPU Beta. Do not enable GPU layers or rely on GPU detection as proof of GPU inference. See the roadmap and [known limitations](Beta.md).
+
+
+### Windows 11 x86-64 compatibility candidate (experimental)
+
+Install official Python 3.12 or 3.13 x64. Use a writable project folder rather than Program Files.
+In PowerShell, from the project folder, run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion 3.12 -Launch
+```
+
+The installer uses the pinned upstream CPU wheel, checks native initialization, and does not require elevated privileges. If the native import reports a missing MSVC runtime, obtain the official [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/). Do not download individual DLLs. Repeat with 3.13 in a separate fresh checkout or use the clean-install script, which creates an isolated copy.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\windows_clean_install.ps1 -PythonVersion 3.12 -GGUF "C:\path\to\small-model.gguf"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\windows_clean_install.ps1 -PythonVersion 3.13 -GGUF "C:\path\to\small-model.gguf"
+```
+
+Use a trusted small single-file GGUF, not a split model. The optional GGUF test copies the same file into isolated folders and loads, generates a short chat answer, exits, and reloads it in a new Python process for each case. The original model and personal configuration are not modified. Without `-GGUF`, the native inference cases are not executed. Windows remains experimental until these checks pass on real Windows 11.

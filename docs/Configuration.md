@@ -6,7 +6,7 @@ settings are grouped by topic:
 1. **AI profile:** Coding, Productivity, Custom.
 2. **Sampling:** temperature, top_p, top_k, min_p, repeat_penalty, seed.
 3. **Context and generation:** max_tokens, n_ctx, history length.
-4. **Model and performance:** GPU layers, CPU threads, chat format.
+4. **Model and performance:** GPU layers, CPU threads, chat format, models folder.
 5. **Instructions and output:** system prompt, stop strings, echo, local MCP.
 6. **Conversation backups:** enabled/disabled and backup directory.
 
@@ -56,6 +56,8 @@ instructions for subsequent replies; it does not replace previous messages.
 | `n_gpu_layers` | GPU offload layer count; `0` for CPU, `-1` for all |
 | `n_threads` | CPU inference threads; `0` lets backend decide |
 | `chat_format` | `auto`: GGUF or external Jinja template; `text`: force plain text prompts |
+| `models_directory` | Model folder; relative to project root or an absolute path |
+| `last_model_path` | Last successfully loaded GGUF; set automatically, ENTER reloads if still listed |
 | `system_prompt` | Instruction for the model |
 | `stop` | Stop strings (list of text sequences) |
 | `echo` | Whether text completions include the prompt |

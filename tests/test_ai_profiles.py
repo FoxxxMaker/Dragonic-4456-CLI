@@ -120,6 +120,7 @@ class SettingsMenuTests(unittest.TestCase):
     def test_model_loader_gets_threads_only_if_requested(self):
         active = {**Chat.DEFAULT_CONFIG, "n_threads": 6}
         with patch.object(Chat, "config", active), \
+             patch.object(Chat, "save_config"), \
              patch.object(Main, "load_model", return_value=Path("model.gguf")), \
              patch.object(Main.RESOURCE_CHECKS, "check_size", return_value=True), \
              patch.object(Main.MODEL_LOADER, "load_model", return_value="loaded") as load:

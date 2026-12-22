@@ -1,6 +1,7 @@
 """BIOS-inspired terminal panels."""
 
 import os
+import sys
 
 from colorama import Fore, Style
 from i18n import LANGUAGES, LANGUAGE_CHOICES, get_language, tr
@@ -10,7 +11,9 @@ WIDTH = 76
 
 
 def clear_screen():
-    os.system("cls" if os.name == "nt" else "clear")
+    # CLS may fail when stdout is redirected to a file or PowerShell pipeline.
+    if sys.stdout.isatty():
+        os.system("cls" if os.name == "nt" else "clear")
 
 
 def _border():

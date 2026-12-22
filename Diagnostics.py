@@ -55,7 +55,7 @@ def _gpu_nvidia():
             [command, "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=5, check=False,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired, UnicodeError):
         return []
     if result.returncode:
         return []
@@ -112,7 +112,7 @@ def _system_gpus():
                     {"nome": item.get("Name"), "vram_bytes": item.get("AdapterRAM")}
                     for item in entries if isinstance(item, dict)
                 ]
-        except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, UnicodeError):
             pass
     return []
 
@@ -133,6 +133,23 @@ def _dependency_versions():
         except importlib.metadata.PackageNotFoundError:
             versions[key] = None
     return versions
+
+
+def windows_native_runtime():
+    """Probe the system MSVC/OpenMP runtime; app-local DLLs may also work."""
+    if platform.system() != "Windows":
+        return {}
+    import ctypes
+    result = {}
+    for name in ("MSVCP140.dll", "VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "VCOMP140.dll"):
+        try:
+            # LOAD_LIBRARY_SEARCH_SYSTEM32: do not probe arbitrary DLLs in CWD.
+            ctypes.WinDLL(name, winmode=0x800)
+        except OSError as error:
+            result[name] = f"not loadable from System32: {error}"
+        else:
+            result[name] = "available"
+    return result
 
 
 def _processor_name():
@@ -178,6 +195,7 @@ def generate_report():
         "gpu_fonte_deteccao": gpu_source,
         "backend_inferencia": backend,
         "dependencias": _dependency_versions(),
+        "windows_native_runtime": windows_native_runtime(),
     }
 
 

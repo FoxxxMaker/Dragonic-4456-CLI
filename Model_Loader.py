@@ -27,7 +27,7 @@ def gpu_available():
     """Report whether the current llama.cpp wheel was built with GPU offloading."""
     try:
         from llama_cpp import llama_supports_gpu_offload
-    except ImportError:
+    except (ImportError, OSError, RuntimeError):
         return False
     return bool(llama_supports_gpu_offload())
 
