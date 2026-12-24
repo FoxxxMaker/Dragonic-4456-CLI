@@ -14,7 +14,8 @@ param(
     [ValidateSet('Auto', '3.12', '3.13')]
     [string]$PythonVersion = 'Auto',
     [switch]$Launch,
-    [switch]$SkipMSVCDownloadOffer
+    [switch]$SkipMSVCDownloadOffer,
+    [switch]$InstallMSVCRedist
 )
 
 Set-StrictMode -Version Latest
@@ -131,14 +132,31 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Inconsistent dependencies in the virtual environment.'
 }
 
-if ($SkipMSVCDownloadOffer) {
-    & $venvPython (Join-Path $PSScriptRoot 'Diagnostics.py') --native-backend-check $effectiveBackend
+$diagnostics = Join-Path $PSScriptRoot 'Diagnostics.py'
+$nativeArgs = @($diagnostics, '--native-backend-check', $effectiveBackend)
+if (-not $SkipMSVCDownloadOffer -and -not $InstallMSVCRedist) {
+    $nativeArgs += '--offer-msvc-download'
 }
-else {
-    & $venvPython (Join-Path $PSScriptRoot 'Diagnostics.py') --native-backend-check $effectiveBackend --offer-msvc-download
+& $venvPython @nativeArgs
+$nativeExitCode = $LASTEXITCODE
+
+if ($nativeExitCode -ne 0 -and $InstallMSVCRedist) {
+    Write-Host ''
+    Write-Host 'The native backend needs a Windows runtime component. Starting the official Microsoft repair step ...' -ForegroundColor Yellow
+    & $venvPython $diagnostics '--install-msvc-runtime' $effectiveBackend
+    $runtimeExitCode = $LASTEXITCODE
+    if ($runtimeExitCode -eq 0) {
+        Write-Host 'Rechecking the native backend after the Microsoft runtime step ...'
+        & $venvPython @nativeArgs
+        $nativeExitCode = $LASTEXITCODE
+    }
+    else {
+        $nativeExitCode = $runtimeExitCode
+    }
 }
-if ($LASTEXITCODE -ne 0) {
-    throw 'Native backend check failed. A verified download (if authorized) does not install the runtime. Review the diagnostic above; this does not identify a missing MSVC runtime by itself. For missing MSVC runtime, use the official x64 Visual C++ Redistributable: https://aka.ms/vc14/vc_redist.x64.exe . GPU backends may also require matching drivers/runtime. Do not download individual DLLs.'
+
+if ($nativeExitCode -ne 0) {
+    throw 'Native backend check failed. Install or repair the official x64 Visual C++ Redistributable and retry: https://aka.ms/vc14/vc_redist.x64.exe . GPU backends may also require matching drivers/runtime. Do not download individual DLLs.'
 }
 
 & $venvPython -c "import sys; sys.path.insert(0, sys.argv[1]); import Main; print('Dragonic CLI imports OK')" $PSScriptRoot

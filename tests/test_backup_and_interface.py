@@ -1,4 +1,6 @@
 import json
+import io
+from contextlib import redirect_stdout
 import tempfile
 import unittest
 from datetime import datetime
@@ -193,6 +195,38 @@ class InterfaceCliTests(unittest.TestCase):
         self.assertIn("[3] View or resume saved chats", screen)
         self.assertIn("[4] Local MCP and integrations", screen)
         self.assertIn("[5] Shut down Dragonic", screen)
+
+    def test_legacy_cp1252_panel_preserves_accents_and_escapes_unencodable_text(self):
+        data = io.BytesIO()
+        with io.TextIOWrapper(data, encoding="cp1252", errors="strict") as terminal:
+            with redirect_stdout(terminal):
+                Interface_CLI.panel("teste", ["São Paulo", "模型.gguf"])
+            terminal.flush()
+            screen = data.getvalue().decode("cp1252")
+            self.assertEqual(terminal.encoding, "cp1252")
+        self.assertIn("+" + "-" * (Interface_CLI.WIDTH - 2) + "+", screen)
+        self.assertIn("São Paulo", screen)
+        self.assertIn(r"\u6a21\u578b.gguf", screen)
+        self.assertNotIn("╔", screen)
+
+    def test_utf8_panel_keeps_unicode_borders_and_content(self):
+        data = io.BytesIO()
+        with io.TextIOWrapper(data, encoding="utf-8", errors="strict") as terminal:
+            with redirect_stdout(terminal):
+                Interface_CLI.panel("teste", ["São Paulo", "模型.gguf"])
+            terminal.flush()
+            screen = data.getvalue().decode("utf-8")
+        self.assertIn("╔" + "═" * (Interface_CLI.WIDTH - 2) + "╗", screen)
+        self.assertIn("São Paulo", screen)
+        self.assertIn("模型.gguf", screen)
+
+    def test_injected_output_is_not_limited_by_stdout_encoding(self):
+        outputs = []
+        with io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict") as terminal:
+            with redirect_stdout(terminal):
+                Interface_CLI.panel("teste", ["模型.gguf"], output=outputs.append)
+        self.assertIn("╔", outputs[0])
+        self.assertIn("模型.gguf", "\n".join(outputs))
 
     def test_configuration_displays_gpu_layers_control(self):
         outputs = []

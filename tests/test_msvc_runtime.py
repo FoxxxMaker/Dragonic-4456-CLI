@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
 import Diagnostics
+import MSVC_Download
 
 
 class RegistryTests(unittest.TestCase):
@@ -340,6 +341,45 @@ class BackendTests(unittest.TestCase):
              redirect_stdout(io.StringIO()) as stdout:
             self.assertEqual(Diagnostics.main(["--native-backend-check", "CPU"]), 1)
         self.assertEqual(json.loads(stdout.getvalue())["status"], "failed")
+
+
+class InstallFlowTests(unittest.TestCase):
+    PREFLIGHT = {
+        "decision": "warn",
+        "reason": "central_runtime_unverified",
+        "registry": {"status": "absent"},
+        "dlls": {"MSVCP140.dll": "not loadable"},
+    }
+    INITIAL_FAILURE = {"status": "failed", "failure_kind": "native_process", "gpu_offload": None}
+
+    def run_install_flow(self, post_install_native):
+        with patch.object(Diagnostics, "native_backend_check",
+                          side_effect=[self.INITIAL_FAILURE, post_install_native]) as check, \
+             patch.object(Diagnostics, "windows_runtime_preflight", return_value=self.PREFLIGHT), \
+             patch.object(MSVC_Download, "install_verified_runtime", return_value={
+                 "status": "installer_completed", "installer_exit_code": 1638, "installed": False,
+             }) as install, \
+             redirect_stdout(io.StringIO()) as stdout:
+            code = Diagnostics.main(["--install-msvc-runtime", "CPU"])
+        return code, json.loads(stdout.getvalue()), check, install
+
+    def test_exit_1638_is_success_only_after_native_validation(self):
+        code, result, check, install = self.run_install_flow({"status": "passed", "gpu_offload": False})
+        self.assertEqual(code, 0)
+        self.assertEqual(result["status"], "installed_and_validated")
+        self.assertTrue(result["installed"])
+        self.assertEqual(result["post_install_native"]["status"], "passed")
+        self.assertEqual(check.call_count, 2)
+        install.assert_called_once()
+
+    def test_installer_success_without_native_validation_remains_failure(self):
+        post = {"status": "failed", "failure_kind": "native_process", "gpu_offload": None}
+        code, result, check, _ = self.run_install_flow(post)
+        self.assertEqual(code, 1)
+        self.assertEqual(result["status"], "post_install_validation_failed")
+        self.assertFalse(result["installed"])
+        self.assertEqual(result["post_install_native"], post)
+        self.assertEqual(check.call_count, 2)
 
 
 if __name__ == "__main__":

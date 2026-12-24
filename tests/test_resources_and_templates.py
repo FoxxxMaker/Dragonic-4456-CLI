@@ -1,7 +1,9 @@
 import ctypes
+import os
 import subprocess
 import tempfile
 import unittest
+from formatter_fixture import FormatterFixtureMixin
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -39,8 +41,9 @@ class Model:
                 'usage': {'prompt_tokens': len(kwargs['prompt']), 'completion_tokens': 2, 'total_tokens': len(kwargs['prompt']) + 2}}
 
 
-class TemplatesTests(unittest.TestCase):
+class TemplatesTests(FormatterFixtureMixin, unittest.TestCase):
     def setUp(self):
+        super().setUp()
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.root = Path(self.folder.name)
@@ -49,7 +52,7 @@ class TemplatesTests(unittest.TestCase):
         self.addCleanup(self.patch.stop)
 
     def test_embedded_template_precedes_invalid_external_template(self):
-        (self.root / 'modelo.jinja').write_text('{% inválido %}')
+        (self.root / 'modelo.jinja').write_text('{% inválido %}', encoding='utf-8')
         for key in ('tokenizer.chat_template', 'tokenizer.chat_template.default'):
             model = Model({key: 'integrado {{ messages[0].content }}'})
             MODEL_LOADER.configure_template(model, 'modelo.gguf')
@@ -76,12 +79,12 @@ class TemplatesTests(unittest.TestCase):
 
     def test_empty_or_invalid_external_template_raises_error(self):
         for content in (' ', '{% inválido %}'):
-            (self.root / 'modelo.jinja').write_text(content)
+            (self.root / 'modelo.jinja').write_text(content, encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'template'):
                 MODEL_LOADER.configure_template(Model(), 'modelo.gguf')
 
     def test_tools_counted_before_inference(self):
-        (self.root / 'modelo.jinja').write_text('{{ messages[0].content }}{{ tools | tojson }}')
+        (self.root / 'modelo.jinja').write_text('{{ messages[0].content }}{{ tools | tojson }}', encoding='utf-8')
         model = Model()
         model.create_chat_completion = Mock()
         MODEL_LOADER.configure_template(model, 'modelo.gguf')
@@ -107,7 +110,7 @@ class TemplatesTests(unittest.TestCase):
         events = []
         model = Mock(metadata={})
         with patch.object(MODEL_LOADER, 'check_resources', side_effect=lambda *a: events.append('aviso')), \
-             patch('llama_cpp.Llama', side_effect=lambda **k: events.append('carga') or model), \
+             patch.object(MODEL_LOADER, '_new_llama', side_effect=lambda **k: events.append('carga') or model), \
              patch.object(MODEL_LOADER, 'configure_template', side_effect=ValueError('template')):
             with self.assertRaises(ValueError):
                 MODEL_LOADER.load_model('modelo.gguf', 4096)
@@ -116,6 +119,20 @@ class TemplatesTests(unittest.TestCase):
 
     def test_package_includes_template_instructions(self):
         self.assertIn('Templates/README.md', package_project._project_files())
+
+
+@unittest.skipUnless(os.environ.get("DRAGONIC_TEST_NATIVE_FORMATTER") == "1",
+                     "Opt-in native formatter integration; requires functional llama_cpp")
+class NativeFormatterIntegrationTests(unittest.TestCase):
+    def test_actual_formatter_renders_and_tokenizes_same_prompt(self):
+        model = Model({"tokenizer.chat_template": "{{ bos_token }}{{ messages[0].content }}{{ eos_token }}"})
+        MODEL_LOADER.configure_template(model, "modelo.gguf")
+        messages = [{"role": "user", "content": "olá"}]
+        total = Chat._count_message_tokens(model, messages)
+        model.chat_handler(llama=model, messages=messages, max_tokens=2)
+        self.assertEqual(total, len(model.inference_prompt))
+        self.assertEqual(model.tokenizations[0], model.tokenizations[1])
+        self.assertEqual(model.tokenizations[0], ("<s>olá</s>".encode("utf-8"), False, True))
 
 
 class ResourceTests(unittest.TestCase):

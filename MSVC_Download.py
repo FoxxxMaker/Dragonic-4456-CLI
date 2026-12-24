@@ -1,7 +1,8 @@
-"""Consent-gated, download-only verification of the official x64 MSVC runtime.
+"""Consent-gated verification and optional installation of Microsoft's x64 runtime.
 
-No installer is ever executed. Successful and unsuccessful downloads are
-removed from the private temporary directory; only verification evidence remains.
+The default download helper is verification-only. The separate opt-in install
+helper executes only the verified Microsoft installer through the Windows UAC
+boundary and removes its private temporary directory afterward.
 """
 import ctypes
 import hashlib
@@ -261,6 +262,35 @@ _SIGNATURE_OUTPUT_UNSET = 0xffffffff
 _SGNR_TYPE_TIMESTAMP = 0x10
 _CERT_NAME_SIMPLE_DISPLAY_TYPE = 4
 _LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x800
+
+# ShellExecuteEx with the ``runas`` verb lets the official redistributable
+# request UAC only when Windows requires it.  The installer path is passed as
+# a typed API argument; no shell command or interpolated script is used.
+_SEE_MASK_NOCLOSEPROCESS = 0x00000040
+_SW_SHOWNORMAL = 1
+_WAIT_OBJECT_0 = 0x00000000
+_WAIT_TIMEOUT = 0x00000102
+_INSTALLER_TIMEOUT_MS = 10 * 60 * 1000
+
+
+class _SHELLEXECUTEINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", ctypes.c_uint32),
+        ("fMask", ctypes.c_uint32),
+        ("hwnd", _PTR),
+        ("lpVerb", ctypes.c_wchar_p),
+        ("lpFile", ctypes.c_wchar_p),
+        ("lpParameters", ctypes.c_wchar_p),
+        ("lpDirectory", ctypes.c_wchar_p),
+        ("nShow", ctypes.c_int),
+        ("hInstApp", _PTR),
+        ("lpIDList", _PTR),
+        ("lpClass", ctypes.c_wchar_p),
+        ("hkeyClass", _PTR),
+        ("dwHotKey", ctypes.c_uint32),
+        ("hIcon", _PTR),
+        ("hProcess", _PTR),
+    ]
 
 
 def _supported_windows_process():
@@ -532,6 +562,22 @@ def _file_sha256(path, expected):
     return digest.hexdigest()
 
 
+def _revalidate_verified_installer(path, expected_size, expected_digest, original_evidence):
+    """Recheck the exact verified artifact immediately before execution."""
+    if not isinstance(path, Path) or not path.is_file() or path.is_symlink():
+        raise DownloadError("Verified MSVC installer is missing or unsafe.")
+    if _file_sha256(path, expected_size) != expected_digest:
+        raise DownloadError("Verified installer changed after confirmation.")
+    current_evidence = _signature_evidence(path)
+    _validate_evidence(current_evidence)
+    if (current_evidence.get("publisher") != original_evidence.get("publisher")
+            or current_evidence.get("thumbprint") != original_evidence.get("thumbprint")):
+        raise DownloadError("Verified installer signer changed after confirmation.")
+    if _file_sha256(path, expected_size) != expected_digest:
+        raise DownloadError("Verified installer changed during revalidation.")
+    return current_evidence
+
+
 def request_consent(confirm, prompt):
     """Only an explicit affirmative token authorizes the operation at hand."""
     try:
@@ -577,6 +623,107 @@ def download_verified_runtime(*, confirm=input):
         return result
     except (DownloadError, OSError, ValueError, KeyboardInterrupt) as error:
         return {"status": "failed", "detail": f"Download/verification/temporary cleanup failed: {error}", "installed": False}
+
+
+def _run_elevated_runtime_installer(path):
+    """Run a verified Microsoft installer through the Windows UAC boundary."""
+    if not _supported_windows_process():
+        raise DownloadError("MSVC installation requires Windows x86-64 Python.")
+    if not isinstance(path, Path) or not path.is_file() or path.is_symlink():
+        raise DownloadError("Verified MSVC installer is missing or unsafe.")
+    shell32 = ctypes.WinDLL("shell32.dll", use_last_error=True, winmode=_LOAD_LIBRARY_SEARCH_SYSTEM32)
+    kernel32 = ctypes.WinDLL("kernel32.dll", use_last_error=True, winmode=_LOAD_LIBRARY_SEARCH_SYSTEM32)
+    execute = shell32.ShellExecuteExW
+    execute.argtypes = [ctypes.POINTER(_SHELLEXECUTEINFO)]
+    execute.restype = ctypes.c_bool
+    wait = kernel32.WaitForSingleObject
+    wait.argtypes = [_PTR, ctypes.c_uint32]
+    wait.restype = ctypes.c_uint32
+    get_exit_code = kernel32.GetExitCodeProcess
+    get_exit_code.argtypes = [_PTR, ctypes.POINTER(ctypes.c_uint32)]
+    get_exit_code.restype = ctypes.c_bool
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = [_PTR]
+    close_handle.restype = ctypes.c_bool
+
+    info = _SHELLEXECUTEINFO()
+    info.cbSize = ctypes.sizeof(info)
+    info.fMask = _SEE_MASK_NOCLOSEPROCESS
+    info.lpVerb = "runas"
+    info.lpFile = str(path.resolve(strict=True))
+    info.lpParameters = "/install /passive /norestart"
+    info.lpDirectory = str(path.parent.resolve(strict=True))
+    info.nShow = _SW_SHOWNORMAL
+    if not execute(ctypes.byref(info)):
+        error = ctypes.get_last_error()
+        if error in (5, 1223, 740):
+            return error
+        raise DownloadError(f"Could not start the Microsoft installer (WinError {error}).")
+    if not info.hProcess:
+        raise DownloadError("Microsoft installer did not return a process handle.")
+    try:
+        state = wait(info.hProcess, _INSTALLER_TIMEOUT_MS)
+        if state == _WAIT_TIMEOUT:
+            raise DownloadError("Microsoft installer timed out; no automatic retry was attempted.")
+        if state != _WAIT_OBJECT_0:
+            raise DownloadError(f"Could not wait for the Microsoft installer (code 0x{state:08X}).")
+        exit_code = ctypes.c_uint32()
+        if not get_exit_code(info.hProcess, ctypes.byref(exit_code)):
+            error = ctypes.get_last_error()
+            raise DownloadError(f"Could not read the Microsoft installer exit code (WinError {error}).")
+        return int(exit_code.value)
+    finally:
+        if not close_handle(info.hProcess):
+            raise DownloadError("Could not close the Microsoft installer process handle.")
+
+
+def install_verified_runtime(*, confirm=input):
+    """Download, verify and interactively install the official x64 runtime.
+
+    This is deliberately separate from ``download_verified_runtime``: callers
+    must opt into a real system change, and the user confirms both the download
+    and the UAC-backed installation. The temporary executable is removed after
+    the installer exits, regardless of its result.
+    """
+    if platform.system() != "Windows":
+        return {"status": "not_applicable", "detail": "MSVC installation is Windows-only.", "installed": False}
+    if not _supported_windows_process():
+        return {"status": "failed", "detail": "MSVC installation requires Windows x86-64 Python.", "installed": False}
+    print("Microsoft Visual C++ Redistributable x64 is required by the native backend.")
+    print("Official source: " + OFFICIAL_URL)
+    print("The download is signature-checked; Windows may show a UAC prompt for installation.")
+    if not request_consent(confirm, "Authorize download and installation? / Autorizar download e instalação? [s/sim/y/yes; n/não/no]: "):
+        return {"status": "cancelled", "detail": "Installation was not authorized.", "installed": False}
+    try:
+        with tempfile.TemporaryDirectory(prefix="dragonic-msvc-") as directory:
+            partial = Path(directory) / "runtime.part"
+            size = _bounded_transfer(partial)
+            digest = _file_sha256(partial, size)
+            candidate = partial.with_name("vc_redist.x64.exe")
+            partial.rename(candidate)
+            evidence = _signature_evidence(candidate)
+            _validate_evidence(evidence)
+            if _file_sha256(candidate, size) != digest:
+                raise DownloadError("Verified installer changed before execution.")
+            print("Microsoft installer downloaded and Authenticode-verified.")
+            if not request_consent(confirm, "Start the Microsoft installer with UAC? / Iniciar o instalador da Microsoft com UAC? [s/sim/y/yes; n/não/no]: "):
+                return {"status": "cancelled", "detail": "Installation was not authorized.", "installed": False}
+            _revalidate_verified_installer(candidate, size, digest, evidence)
+            exit_code = _run_elevated_runtime_installer(candidate)
+            if exit_code in (0, 1638):
+                return {"status": "installer_completed", "source": OFFICIAL_URL,
+                        "installer_exit_code": exit_code, "installed": False,
+                        "validation_required": True}
+            if exit_code == 3010:
+                return {"status": "restart_required", "source": OFFICIAL_URL,
+                        "installer_exit_code": exit_code, "installed": False}
+            if exit_code in (5, 740, 1223):
+                return {"status": "installation_not_authorized", "source": OFFICIAL_URL,
+                        "installer_exit_code": exit_code, "installed": False}
+            return {"status": "installer_failed", "source": OFFICIAL_URL,
+                    "installer_exit_code": exit_code, "installed": False}
+    except (DownloadError, OSError, ValueError, KeyboardInterrupt) as error:
+        return {"status": "failed", "detail": f"Download/verification/installation failed: {error}", "installed": False}
 
 
 def should_offer_download(preflight, native):

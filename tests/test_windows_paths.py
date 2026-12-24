@@ -125,7 +125,7 @@ class ModelPathTests(unittest.TestCase):
     def test_native_backend_receives_unmodified_unicode_path(self):
         model = self.root / "Meus Modelos São Paulo" / "模型.gguf"
         with patch.object(Model_Loader, "check_resources", return_value=False), \
-             patch("llama_cpp.Llama") as llama, patch.object(Model_Loader, "configure_template"):
+             patch.object(Model_Loader, "_new_llama") as llama, patch.object(Model_Loader, "configure_template"):
             Model_Loader.load_model(model)
             self.assertEqual(llama.call_args.kwargs["model_path"], str(model))
 

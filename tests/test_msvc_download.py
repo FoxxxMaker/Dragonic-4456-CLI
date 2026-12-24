@@ -809,16 +809,19 @@ class IntegrationTests(unittest.TestCase):
     def test_installer_order_and_packaging(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "install_windows.ps1").read_text()
-        check = script.index("--native-backend-check $effectiveBackend --offer-msvc-download")
+        check = script.index("$nativeArgs = @($diagnostics, '--native-backend-check', $effectiveBackend)")
         self.assertLess(script.index("--windows-runtime-preflight"), script.index("pip install --upgrade pip"))
         self.assertLess(script.index("-m pip check"), check)
         self.assertLess(check, script.index("import Main"))
         self.assertIn("throw 'Native backend check failed", script[check:script.index("import Main")])
         self.assertNotIn("Start-Process", script)
-        self.assertIn("if ($SkipMSVCDownloadOffer)", script)
+        self.assertIn("$InstallMSVCRedist", script)
+        self.assertIn("--install-msvc-runtime", script)
         self.assertIn("-SkipMSVCDownloadOffer", (root / "tests/windows_clean_install.ps1").read_text())
         import package_project
         self.assertIn("MSVC_Download.py", package_project._project_files())
+        self.assertIn("Instalar_Dragonic_Windows.cmd", package_project._project_files())
+        self.assertIn("Abrir_Dragonic_Windows.cmd", package_project._project_files())
 
 
 if __name__ == "__main__":

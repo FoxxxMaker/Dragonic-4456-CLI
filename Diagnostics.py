@@ -390,6 +390,8 @@ def main(argv=None):
                         help="Read-only MSVC x64 preflight before installing native wheels.")
     checks.add_argument("--native-backend-check", choices=("CPU", "Vulkan", "CUDA"),
                         help="Initialize and free the installed backend without GGUF.")
+    checks.add_argument("--install-msvc-runtime", choices=("CPU", "Vulkan", "CUDA"),
+                        help="Interactively download, verify and install Microsoft's x64 runtime, then let the caller retry the backend.")
     parser.add_argument("--offer-msvc-download", action="store_true",
                         help="Offer an optional verified download after a failed Windows native check.")
     args = parser.parse_args(argv)
@@ -411,6 +413,30 @@ def main(argv=None):
         elif result["decision"] == "continue":
             print("MSVC registration and DLLs detected; compatibility remains unverified until native initialization.")
         return 0
+    if args.install_msvc_runtime:
+        from MSVC_Download import install_verified_runtime, should_offer_download
+        native = native_backend_check(args.install_msvc_runtime)
+        if native["status"] == "passed":
+            result = {"status": "not_needed", "detail": "The native backend is already functional.", "installed": False}
+        elif not should_offer_download(windows_runtime_preflight(), native):
+            result = {"status": "not_offered",
+                      "detail": "The diagnostics do not justify an automatic MSVC installation.",
+                      "installed": False, "native": native}
+        else:
+            result = install_verified_runtime()
+            result["native"] = native
+            if result.get("status") == "installer_completed":
+                post_install_native = native_backend_check(args.install_msvc_runtime)
+                result["post_install_native"] = post_install_native
+                if post_install_native.get("status") == "passed":
+                    result["status"] = "installed_and_validated"
+                    result["installed"] = True
+                else:
+                    result["status"] = "post_install_validation_failed"
+                    result["installed"] = False
+                    result["detail"] = "The installer finished, but the native backend failed post-install validation."
+        print(json.dumps(result, ensure_ascii=True, indent=2))
+        return 0 if result["status"] in ("not_needed", "installed_and_validated") else 1
     if args.native_backend_check:
         result = native_backend_check(args.native_backend_check)
         print(json.dumps(result, ensure_ascii=True, indent=2))

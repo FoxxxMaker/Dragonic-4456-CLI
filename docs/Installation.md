@@ -51,14 +51,19 @@ From a source checkout or extracted package, run `PYTHON=python3.12 bash tests/l
 The Windows installer and GPU-related options remain in the repository for development, but Windows, Vulkan, CUDA, and ROCm are not supported in the first Linux CPU Beta. Do not enable GPU layers or rely on GPU detection as proof of GPU inference. See the roadmap and [known limitations](Beta.md).
 
 
-### Windows 11 x86-64 compatibility candidate (experimental)
+### Windows 10/11 x86-64 compatibility candidate (experimental)
 
-Install official Python 3.12 or 3.13 x64. Use a writable project folder rather than Program Files.
-In PowerShell, from the project folder, run:
+See the dedicated [V4.1.0-EXP Windows guide (EN-US)](Windows-Experimental.en-US.md) or [PT-BR guide](Windows-Experimental.pt-BR.md). The elevated repair path is experimental and should be tested only in a disposable Windows test environment until real validation is complete.
+
+Install official Python 3.12 or 3.13 x64. Extract the ZIP into a writable project folder rather than Program Files. The easiest path is to double-click `Instalar_Dragonic_Windows.cmd`; it installs the CPU backend and launches Dragonic after validation. `Abrir_Dragonic_Windows.cmd` starts an already installed copy.
+
+If you prefer PowerShell, from the project folder run:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion 3.12 -Launch
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion Auto -InstallMSVCRedist -Launch
 ```
+
+The `-InstallMSVCRedist` option is opt-in. If the native backend cannot load, the installer asks before downloading and before running the official Microsoft x64 Visual C++ Redistributable through UAC. It verifies the embedded Microsoft Authenticode signature and retries `llama.dll`; canceling UAC or a failed post-install probe leaves the environment in place and reports the manual Microsoft URL.
 
 Before installing Python dependencies, the installer performs a read-only Visual C++ v14 x64 runtime check. It reads the 64-bit registry view and checks the existing System32 DLL diagnostic; it does not download or run a Redistributable. These are central-installation observations only: a missing x64 registration (or Installed=0) proves only the absence of that registration, and a DLL not loadable from System32 does not rule out valid app-local libraries. Even an older incompatible registered major runtime family is not proof that the actual backend cannot load. Those cases, inaccessible registry, conflicting version data, legacy v14.0, and mixed DLL evidence produce an inconclusive preflight warning and require the post-install native test. A registered v14 runtime plus loadable DLLs permits continuation, but compatibility remains unverified; the exact wheel minimum is unknown.
 
@@ -88,7 +93,7 @@ The official runtime version must be at least the version of the compiler toolse
 
 #### Optional verified MSVC download (P0.2-A-R2, experimental)
 
-The Windows installer may offer a **download-only** troubleshooting step after the pinned dependencies and `pip check` have passed but the isolated native process has failed. The read-only P0.1-R1 preflight remains before pip. A successful native check never triggers the offer, even when central runtime files appear absent. An offer requires an actual failed native process, central x64 registration absent/older or potentially incompatible, and at least one DLL unavailable in System32. This is a reason to investigate, **not proof that MSVC caused the failure**. Registry queries that cannot be resolved, timeouts, probe-launch/protocol failures, GPU capability mismatch, architecture blockers or other inconclusive evidence do not trigger the offer. No report or import downloads anything. Use `-SkipMSVCDownloadOffer` for unattended installs; the Windows clean-install test passes this switch so it never offers or downloads the Redistributable.
+The Windows installer performs a read-only preflight before pip and a real native probe afterward. The legacy `--offer-msvc-download` diagnostic remains **download-only**. For the easy interactive repair, use `install_windows.ps1 -InstallMSVCRedist` or double-click `Instalar_Dragonic_Windows.cmd`: after a failed native process and matching evidence, it asks for consent, verifies the Microsoft-signed executable, asks for separate UAC consent, revalidates the same hash and signer immediately before execution, installs with `/install /passive /norestart`, and retries the native probe. An installer exit code `0` or `1638` is only an installer result; the repair is successful only when the post-install native probe passes. This is a reason to investigate, **not proof that MSVC caused every native failure**. GPU driver problems, unsupported architectures and inconclusive probe errors remain outside this automatic repair path.
 
 The installer explains the component and official source, then accepts only `s`, `sim`, `y`, or `yes`, case-insensitively after trimming surrounding whitespace. `n`, `não`, `nao`, `no`, empty input, invalid input, EOF or cancellation declines; nothing is downloaded. The regular standalone diagnostic remains read-only. To reproduce the optional flow after installing dependencies, use:
 
@@ -106,21 +111,54 @@ SHA-256 and size are checked before and after signature verification, and a succ
 
 Security behavior is covered by simulated tests (`python -m unittest discover -s tests -p test_msvc_download.py -v`). The maintainer-reported Windows 11/Python 3.12 positive case verified 18,863,152 bytes with `installed: false`; the native backend still failed to load `llama.dll` or a dependency. The observed SHA-256 is recorded in the [Windows validation record](Windows11-Validation.md#9-validação-real-p02-a-r2--dragonic-v410-beta), not a pin for the mutable official URL. The full redirect chain, adversarial trust/revocation/timestamp cases, Windows 10 and Python 3.13 Windows, worker termination and temporary directory permissions, and end-to-end native backend recovery still require Windows validation. No real Redistributable was downloaded or executed in the automated tests, and the maintainer did not execute or install the Redistributable during the positive manual download-only test. Do not equate these simulations or one positive real test with general certification.
 
-#### Assisted installation infrastructure (P0.2-B1, simulation only)
+#### Assisted installation test infrastructure
 
-B1 adds `MSVC_Assisted.py`, a **simulation-only** state machine; the production installer and `Diagnostics.py` do not call it. Without explicit mock `SimulationServices`, `simulate_assisted_install` returns `execution_blocked` before any prompt, download or file creation. There is no real installation adapter, no real download adapter for this simulation, no UAC call, no executable invocation, no registry write, no system reboot and no installation CLI switch in B1. The existing A-R2 download-only workflow remains unchanged apart from bilingual consent; it still discards the verified executable and stops if the native backend fails. Never interpret a B1 result as a real installation.
+B1's `MSVC_Assisted.py` remains a **simulation-only** state machine for unit tests; the production installer uses the separately reviewed `install_verified_runtime` path in `MSVC_Download.py`. Without explicit mock `SimulationServices`, `simulate_assisted_install` returns `execution_blocked` before any prompt, download or file creation. The simulator must not be interpreted as a real installation.
 
 The simulated flow reuses `should_offer_download` and the R2 `_validate_evidence` gates. A successful backend, unsupported/inconclusive platform or evidence insufficient to justify MSVC intervention bypasses the flow. The two prompts independently require affirmative consent (`s`, `sim`, `y`, `yes`, case-insensitive with surrounding whitespace removed); any denial, empty or invalid answer stops that stage. A positive download answer never authorizes installation.
 
 For an authorized simulation, the mock transfer writes a fixture into a newly owned temporary directory. The workflow checks size, regular-file identity, single hardlink, no symbolic link/reparse-point, SHA-256 and full R2 signature evidence. It retains the candidate until the distinct simulated installation decision. A held read descriptor, directory/file identity comparisons, and repeated hashes and signature validation after that second decision narrow observable replacement/TOCTOU risks. The same certificate thumbprint must remain consistent and the last identity check precedes the simulated dispatch. The simulator receives only an immutable plan containing size/hash/editor and intended flags `/install /passive /norestart` (not an actual executable path, file handle or bytes). There is no execution route in production. Cleanup is limited to the directory that the simulation created; an identity replacement or cleanup failure results in `simulation_failed`, not success. File-descriptor and hash checks do not guarantee protection against another process of the same account swapping and restoring files; real Windows share-mode/ACL/reparse checks, handle-bound trust, secure launch and UAC integration are prerequisites for a later separately authorized implementation.
 
-**B1-R1 (Windows file identity):** on CPython 3.12/3.13 for Windows, the path APIs `stat/lstat` can expose creation time in `st_ctime_ns`, whereas `fstat` can expose NTFS metadata-change time. Comparing those different timestamps directly may reject an unchanged fixture. The workflow now binds the path and held descriptor by volume, nonzero file ID, size, last-write time and matching creation time (`st_birthtime_ns`); each API's complete snapshot, including its own `st_ctime_ns`, must remain unchanged thereafter. On Linux, the full initial snapshots must still match. Hash, signature, link/reparse, directory identity and cleanup checks remain mandatory. See [CPython issue #157671](https://github.com/python/cpython/issues/157671) and [Python 3.12 stat documentation](https://docs.python.org/3.12/library/os.html#os.stat_result). The maintainer reported 30/31 B1 tests passing on Windows 11/Python 3.12; the personal-file preservation test returned `simulation_failed` instead of mock exit 1603. The timestamp mismatch is reproduced with mocks; confirmation of the exact original Windows diagnostic and R1 retest on real Windows remain pending.
+**B1-R1 (Windows file identity):** on CPython 3.12/3.13 for Windows, the path APIs `stat/lstat` can expose creation time in `st_ctime_ns`, whereas `fstat` can expose NTFS metadata-change time. Comparing those different timestamps directly may reject an unchanged fixture. The workflow now binds the path and held descriptor by volume, nonzero file ID, size, last-write time and matching creation time (`st_birthtime_ns`); each API's complete snapshot, including its own `st_ctime_ns`, must remain unchanged thereafter. On Linux, the full initial snapshots must still match. Hash, signature, link/reparse, directory identity and cleanup checks remain mandatory. See [CPython issue #157671](https://github.com/python/cpython/issues/157671) and [Python 3.12 stat documentation](https://docs.python.org/3.12/library/os.html#os.stat_result). The maintainer reported 30/31 B1 tests passing on Windows 11/Python 3.12; the personal-file preservation test returned `simulation_failed` instead of mock exit 1603. The timestamp mismatch was reproduced with mocks. The maintainer subsequently reported the R1 focused suite on Windows 11/Python 3.12 with 34 tests collected, no failures or errors and one skip (symbolic link unavailable). The exact original Windows detail remains unconfirmed. The broader Windows suite still exposed unit-test imports of the unavailable native backend and legacy console encoding problems; these are separate from the B1 simulator.
 
 The simulated exit interpreter distinguishes success `0`, required manual reboot `3010`, unexpected reboot initiation `1641` (stop, investigate), existing product version `1638` (validate the actual diagnostic state, never uninstall/downgrade), fatal failure `1603`, installer busy `1618` (no auto retry), UAC cancellation `1223`, user cancellation `1602`, elevation required `740`, access denied `5`, and unknown failures. Known Win32 HRESULT-wrapped exit codes are normalized without masking arbitrary codes. A reboot-required result is unresolved until a future manual reboot and fresh checks; no reboot is ever performed by B1. Code 0 or 1638 alone does not establish readiness; the two separate simulated snapshots must show the central runtime detected and the native backend probe passed. Every B1 result explicitly records `installed: false`, `executed: false`, `restarted: false`, `real_execution_enabled: false`, `mode: simulation`; `simulated_ready` describes only a mock outcome. No user configuration, models or histories are passed to the fixture or executor.
 
 Offline simulation tests: `python -m unittest discover -s tests -p test_msvc_assisted.py -v`. The mocks use artificial bytes, not a real Redistributable. See [Microsoft Visual C++ deployment options](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files/) and [Windows Installer return codes](https://learn.microsoft.com/en-us/windows/win32/msi/error-codes). Actual Windows execution and post-install validation are outside P0.2-B1.
 
-The installer uses the pinned upstream CPU wheel, checks native initialization, and does not require elevated privileges. If the native import reports a missing MSVC runtime, obtain the official [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/). Do not download individual DLLs. Repeat with 3.13 in a separate fresh checkout or use the clean-install script, which creates an isolated copy.
+#### Unit tests without a loadable native backend
+
+The default suite uses injectable factories for artificial llama.cpp models and Jinja formatter fixtures. It does not require a functional native DLL merely to exercise model selection, consent, context, templates, Unicode paths or the diagnostic report. The test-only formatter renders real Jinja syntax but models only the subset used by fixtures. It does not certify the upstream formatter or GGUF inference. Mock failures are not counted as successful native initialization.
+
+Run the unit suite from the project root using the existing environment:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+To check a legacy redirected terminal as well as UTF-8, vary process-local settings in a fresh PowerShell session (no system setting changes):
+
+```powershell
+$env:PYTHONUTF8 = "0"
+$env:PYTHONIOENCODING = "cp1252:strict"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+Remove-Item Env:PYTHONIOENCODING
+$env:PYTHONUTF8 = "1"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+Remove-Item Env:PYTHONUTF8
+```
+
+The separate native probe remains explicit: `python Diagnostics.py --native-backend-check CPU`. It loads and frees the actual backend, requires no GGUF, and does not download or install anything. After that probe actually passes, enable the optional integration test:
+
+```powershell
+$env:DRAGONIC_TEST_NATIVE_FORMATTER = "1"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_resources_and_templates.py -k NativeFormatterIntegrationTests -v
+Remove-Item Env:DRAGONIC_TEST_NATIVE_FORMATTER
+```
+
+On Linux use `DRAGONIC_TEST_NATIVE_FORMATTER=1 python -m unittest discover -s tests -p test_resources_and_templates.py -k NativeFormatterIntegrationTests -v`. The opt-in test imports the real formatter, uses artificial model/tokenizer objects, and checks the exact rendered prompt. It does not run GGUF inference. The existing GGUF path smoke test is the separate real-model step. Default skips must be reported as skips, not passes.
+
+
+The installer uses the pinned upstream CPU wheel and checks native initialization. The normal install does not require elevation; `-InstallMSVCRedist` requests UAC only for the official Microsoft runtime repair. Do not download individual DLLs. Repeat with 3.13 in a separate fresh checkout or use the clean-install script, which creates an isolated copy.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\windows_clean_install.ps1 -PythonVersion 3.12 -GGUF "C:\path\to\small-model.gguf"

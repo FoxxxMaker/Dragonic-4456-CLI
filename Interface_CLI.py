@@ -8,6 +8,7 @@ from i18n import LANGUAGES, LANGUAGE_CHOICES, get_language, tr
 
 
 WIDTH = 76
+_DEFAULT_OUTPUT = print
 
 
 def clear_screen():
@@ -16,22 +17,40 @@ def clear_screen():
         os.system("cls" if os.name == "nt" else "clear")
 
 
-def _border():
-    return f"{Fore.LIGHTCYAN_EX}╠{'═' * (WIDTH - 2)}╣{Style.RESET_ALL}"
-
-
-def _line(text=""):
+def _line(text="", vertical="║"):
     text = str(text)[: WIDTH - 4]
-    return f"{Fore.LIGHTCYAN_EX}║{Style.RESET_ALL} {text:<{WIDTH - 4}} {Fore.LIGHTCYAN_EX}║{Style.RESET_ALL}"
+    return f"{Fore.LIGHTCYAN_EX}{vertical}{Style.RESET_ALL} {text:<{WIDTH - 4}} {Fore.LIGHTCYAN_EX}{vertical}{Style.RESET_ALL}"
 
 
 def panel(title, lines, output=print):
-    output(f"{Fore.LIGHTCYAN_EX}╔{'═' * (WIDTH - 2)}╗{Style.RESET_ALL}")
-    output(_line(f"DRAGONIC 4456 // {title.upper()}"))
-    output(_border())
+    # Default print may target a legacy Windows code page or redirected stream.
+    # Keep Unicode for UTF-8 consoles and for injected output callbacks, whose
+    # encoding is not ours to choose. Do not reconfigure the caller's stream.
+    encoding = getattr(sys.stdout, "encoding", None) if output is _DEFAULT_OUTPUT else None
+    top_left, top_right, mid_left, mid_right, bottom_left, bottom_right, horizontal, vertical = "╔╗╠╣╚╝═║"
+    if encoding:
+        try:
+            "╔╗╠╣╚╝═║".encode(encoding)
+        except UnicodeEncodeError:
+            top_left = top_right = mid_left = mid_right = bottom_left = bottom_right = "+"
+            horizontal, vertical = "-", "|"
+
+    def emit(text):
+        if encoding:
+            # Preserve encodable text (including Portuguese accents); escape
+            # only unrepresentable user content, instead of crashing the menu.
+            text = text.encode(encoding, errors="backslashreplace").decode(encoding)
+        output(text)
+
+    def border(left, right):
+        emit(f"{Fore.LIGHTCYAN_EX}{left}{horizontal * (WIDTH - 2)}{right}{Style.RESET_ALL}")
+
+    border(top_left, top_right)
+    emit(_line(f"DRAGONIC 4456 // {title.upper()}", vertical))
+    border(mid_left, mid_right)
     for line in lines:
-        output(_line(line))
-    output(f"{Fore.LIGHTCYAN_EX}╚{'═' * (WIDTH - 2)}╝{Style.RESET_ALL}")
+        emit(_line(line, vertical))
+    border(bottom_left, bottom_right)
 
 
 def show_main_menu(input_fn=input, output=print, clear_fn=clear_screen):

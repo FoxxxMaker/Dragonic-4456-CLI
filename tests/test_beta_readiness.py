@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from formatter_fixture import FormatterFixtureMixin
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -43,7 +44,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(configuration, Chat.DEFAULT_CONFIG)
 
 
-class ChatTemplateTests(unittest.TestCase):
+class ChatTemplateTests(FormatterFixtureMixin, unittest.TestCase):
     def test_prefers_gguf_metadata_template_and_generates_mcp_followup(self):
         class Model:
             metadata = {"tokenizer.chat_template": "{{ messages }}"}
@@ -119,7 +120,10 @@ class HistoryTurnTests(unittest.TestCase):
 
 class DiagnosticTests(unittest.TestCase):
     def test_report_excludes_conversations_and_credentials(self):
-        with patch.object(Diagnostics, "_gpu_nvidia", return_value=[]):
+        with patch.object(Diagnostics, "_gpu_nvidia", return_value=[]), \
+             patch.object(Diagnostics, "backend_diagnostic", return_value={
+                 "status": "initialization_failed", "probe_status": "failed", "installed": True,
+                 "failure_kind": "native_process", "gpu_offload": None, "detail": "mock native dependency missing"}):
             report = Diagnostics.generate_report()
         serialized = json.dumps(report)
         for field in ("conversa", "credential", "senha", "token"):
