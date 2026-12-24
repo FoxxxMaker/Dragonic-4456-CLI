@@ -218,6 +218,22 @@ class _WINTRUST_DATA(ctypes.Structure):
                 ("dwUIContext", _DWORD), ("pSignatureSettings", ctypes.POINTER(_WINTRUST_SIGNATURE_SETTINGS))]
 
 
+class _CRYPT_PROVIDER_DATA_PREFIX(ctypes.Structure):
+    # Documented leading fields through pasSigners; read only while the
+    # WinVerifyTrust state is open. HCRYPTPROV is pointer-width on Windows.
+    _fields_ = [("cbStruct", _DWORD), ("pWintrustData", _PTR), ("fOpenedFile", ctypes.c_int32),
+                ("hWndParent", _PTR), ("pgActionID", _PTR), ("hProv", _PTR), ("dwError", _DWORD),
+                ("dwRegSecuritySettings", _DWORD), ("dwRegPolicySettings", _DWORD), ("psPfns", _PTR),
+                ("cdwTrustStepErrors", _DWORD), ("padwTrustStepErrors", _PTR), ("chStores", _DWORD),
+                ("pahStores", _PTR), ("dwEncoding", _DWORD), ("hMsg", _PTR), ("csSigners", _DWORD),
+                ("pasSigners", _PTR)]
+
+
+class _CRYPT_PROVIDER_SGNR_PREFIX(ctypes.Structure):
+    _fields_ = [("cbStruct", _DWORD), ("sftVerifyAsOf", _DWORD * 2), ("csCertChain", _DWORD),
+                ("pasCertChain", _PTR), ("dwSignerType", _DWORD), ("psSigner", _PTR), ("dwError", _DWORD)]
+
+
 class _CRYPT_PROVIDER_CERT_PREFIX(ctypes.Structure):
     # Only the documented leading members are accessed, never passed as a new
     # provider struct or used for array indexing.
@@ -239,6 +255,10 @@ _WTD_DISABLE_MD2_MD4 = 0x2000
 # permits validation after the signing certificate expires. The native trust
 # provider validates the timestamp/countersignature, not an arbitrary date.
 _WTD_MOTW = 0x4000
+_WSS_VERIFY_SPECIFIC = 0x1
+_WSS_GET_SECONDARY_SIG_COUNT = 0x2
+_SIGNATURE_OUTPUT_UNSET = 0xffffffff
+_SGNR_TYPE_TIMESTAMP = 0x10
 _CERT_NAME_SIMPLE_DISPLAY_TYPE = 4
 _LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x800
 
@@ -292,13 +312,15 @@ def _native_signature(path):
     data.dwUnionChoice = _WTD_CHOICE_FILE
     data.pFile = ctypes.pointer(file_info)
     data.dwStateAction = _WTD_STATEACTION_VERIFY
-    # Bind the primary embedded signature to the verified provider state.
-    # Do not accept a different signature or infer an index from a zero result.
+    # Ask for primary verification AND the count, as in Microsoft's
+    # VerifyEmbeddedSignatures sample. Use explicit sentinels so an output
+    # that Windows does not populate cannot masquerade as an observed zero.
     settings = _WINTRUST_SIGNATURE_SETTINGS()
     settings.cbStruct = ctypes.sizeof(settings)
     settings.dwIndex = 0
-    settings.dwFlags = 1  # WSS_VERIFY_SPECIFIC
-    settings.dwVerifiedSigIndex = 0xffffffff
+    settings.dwFlags = _WSS_VERIFY_SPECIFIC | _WSS_GET_SECONDARY_SIG_COUNT
+    settings.cSecondarySigs = _SIGNATURE_OUTPUT_UNSET
+    settings.dwVerifiedSigIndex = _SIGNATURE_OUTPUT_UNSET
     data.pSignatureSettings = ctypes.pointer(settings)
     data.dwProvFlags = _WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT | _WTD_DISABLE_MD2_MD4 | _WTD_MOTW
     no_window = _PTR(-1)
@@ -306,14 +328,39 @@ def _native_signature(path):
         status = verify(no_window, ctypes.byref(action), ctypes.byref(data))
         if status != 0:
             raise DownloadError(f"Authenticode trust check failed (0x{status & 0xffffffff:08X}).")
-        if settings.dwVerifiedSigIndex != 0:
-            raise DownloadError("Windows did not confirm the selected embedded signature index.")
+        # WinVerifyTrust's exact zero is the trust verdict. The index is a
+        # separate output. If it was not written, accept only independently
+        # established uniqueness (zero secondary signatures AND one provider
+        # signer). Never overwrite a conflicting output or assume zero.
+        reported_index = settings.dwVerifiedSigIndex
+        secondary_count = settings.cSecondarySigs
+        index_detail = (f"WinVerifyTrust=0x00000000, requested=0, reported=0x{reported_index:08X}, "
+                        f"secondary_count=0x{secondary_count:08X}")
+        if reported_index not in (0, _SIGNATURE_OUTPUT_UNSET):
+            raise DownloadError(f"Windows reported a different embedded signature index ({index_detail}).")
+        if reported_index == _SIGNATURE_OUTPUT_UNSET and secondary_count != 0:
+            raise DownloadError(f"Windows did not confirm the selected embedded signature index ({index_detail}); "
+                                "a single signature could not be established.")
         if not data.hWVTStateData:
             raise DownloadError("Missing Authenticode provider state.")
         state = provider(data.hWVTStateData)
-        primary = signer(state, 0, 0, 0) if state else None
-        leaf = certificate(primary, 0) if primary else None
-        if not leaf or leaf.contents.cbStruct < ctypes.sizeof(_CRYPT_PROVIDER_CERT_PREFIX) or not leaf.contents.pCert:
+        if not state:
+            raise DownloadError("Missing Authenticode provider data.")
+        provider_info = ctypes.cast(state, ctypes.POINTER(_CRYPT_PROVIDER_DATA_PREFIX)).contents
+        if (provider_info.cbStruct < ctypes.sizeof(_CRYPT_PROVIDER_DATA_PREFIX)
+                or provider_info.csSigners != 1 or not provider_info.pasSigners):
+            raise DownloadError(f"Ambiguous or missing Authenticode signer state ({index_detail}).")
+        primary = signer(state, 0, 0, 0)
+        if not primary or primary != provider_info.pasSigners:
+            raise DownloadError("Missing or inconsistent Authenticode provider signer.")
+        signer_info = ctypes.cast(primary, ctypes.POINTER(_CRYPT_PROVIDER_SGNR_PREFIX)).contents
+        if (signer_info.cbStruct < ctypes.sizeof(_CRYPT_PROVIDER_SGNR_PREFIX)
+                or signer_info.dwError != 0 or not signer_info.csCertChain or not signer_info.pasCertChain
+                or signer_info.dwSignerType & _SGNR_TYPE_TIMESTAMP):
+            raise DownloadError("Authenticode provider signer or certificate chain is not verified.")
+        leaf = certificate(primary, 0)
+        if (not leaf or ctypes.addressof(leaf.contents) != signer_info.pasCertChain
+                or leaf.contents.cbStruct < ctypes.sizeof(_CRYPT_PROVIDER_CERT_PREFIX) or not leaf.contents.pCert):
             raise DownloadError("Missing verified signing certificate.")
         cert = leaf.contents.pCert
         count = name(cert, _CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, None, None, 0)
@@ -333,7 +380,12 @@ def _native_signature(path):
         # never a trust criterion. The package's separate SHA-256 remains.
         return {"status": "Valid", "type": "Authenticode", "publisher": publisher,
                 "thumbprint": hashlib.sha1(der, usedforsecurity=False).hexdigest().upper(),
-                "chain_valid": True, "trust_policy": "WinVerifyTrust/Authenticode", "signature_index": 0}
+                "chain_valid": True, "trust_policy": "WinVerifyTrust/Authenticode",
+                "signature_requested_index": 0,
+                "signature_index": None if reported_index == _SIGNATURE_OUTPUT_UNSET else reported_index,
+                "secondary_signature_count": None if secondary_count == _SIGNATURE_OUTPUT_UNSET else secondary_count,
+                "provider_signer_count": provider_info.csSigners,
+                "signature_index_evidence": "single_signature" if reported_index == _SIGNATURE_OUTPUT_UNSET else "reported"}
     finally:
         # Explicitly release verification state even when verification fails.
         data.dwStateAction = _WTD_STATEACTION_CLOSE
@@ -449,7 +501,17 @@ def _validate_evidence(evidence):
         raise DownloadError("Unexpected signing publisher; Microsoft Corporation required.")
     if evidence.get("chain_valid") is not True or evidence.get("trust_policy") != "WinVerifyTrust/Authenticode":
         raise DownloadError("Signer certificate chain or revocation could not be verified.")
-    if type(evidence.get("signature_index")) is not int or evidence["signature_index"] != 0:
+    if (type(evidence.get("signature_requested_index")) is not int or evidence["signature_requested_index"] != 0
+            or type(evidence.get("provider_signer_count")) is not int or evidence["provider_signer_count"] != 1
+            or "signature_index" not in evidence or "secondary_signature_count" not in evidence):
+        raise DownloadError("Missing verified signature selection evidence.")
+    index = evidence["signature_index"]
+    count = evidence["secondary_signature_count"]
+    if count is not None and (type(count) is not int or not 0 <= count < _SIGNATURE_OUTPUT_UNSET):
+        raise DownloadError("Invalid secondary signature count evidence.")
+    mode = evidence.get("signature_index_evidence")
+    if not ((type(index) is int and index == 0 and mode == "reported")
+            or (index is None and type(count) is int and count == 0 and mode == "single_signature")):
         raise DownloadError("Verified embedded signature index is missing or unexpected.")
     thumbprint = evidence.get("thumbprint")
     if not isinstance(thumbprint, str) or not re.fullmatch(r"[0-9A-Fa-f]{40}", thumbprint):

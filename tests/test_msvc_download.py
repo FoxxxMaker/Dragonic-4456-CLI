@@ -20,7 +20,9 @@ import MSVC_Download as msvc
 
 
 VALID = {"status": "Valid", "type": "Authenticode", "publisher": "Microsoft Corporation",
-         "chain_valid": True, "thumbprint": "A" * 40, "trust_policy": "WinVerifyTrust/Authenticode", "signature_index": 0}
+         "chain_valid": True, "thumbprint": "A" * 40, "trust_policy": "WinVerifyTrust/Authenticode",
+         "signature_requested_index": 0, "signature_index": 0, "secondary_signature_count": 0,
+         "provider_signer_count": 1, "signature_index_evidence": "reported"}
 PAYLOAD = b"mock data, never an executable"
 CENTRAL_WARN = {"decision": "warn", "reason": "central_runtime_unverified",
                 "registry": {"status": "absent"}, "dlls": {"MSVCP140.dll": "not loadable from System32"}}
@@ -340,6 +342,19 @@ class VerificationTests(unittest.TestCase):
         self.assertNotIn("path", result)
         self.assertEqual(self.signature.call_args.args[0].name, "vc_redist.x64.exe")
 
+    def test_single_signature_evidence_records_null_index_without_installing(self):
+        self.signature.return_value = dict(VALID, signature_index=None, signature_index_evidence="single_signature")
+        result = self.request()
+        self.assertEqual(result["status"], "verified")
+        self.assertIsNone(result["signature"]["signature_index"])
+        self.assertEqual(result["signature"]["signature_index_evidence"], "single_signature")
+        self.assertFalse(result["installed"])
+        self.assertNotIn("path", result)
+        self.signature.return_value = dict(self.signature.return_value, secondary_signature_count=1)
+        result = self.request()
+        self.assertEqual(result["status"], "failed")
+        self.assertFalse(result["installed"])
+
     def test_all_signature_failures_are_rejected_and_cleaned(self):
         for changed in ({"status": "NotSigned"}, {"status": "HashMismatch"}, {"status": "NotTrusted"},
                         {"type": "Catalog"}, {"publisher": "Other Vendor"},
@@ -354,11 +369,15 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(self.request()["status"], "failed")
 
     def test_tampered_after_signature_is_rejected(self):
-        def mutate(path):
-            path.write_bytes(b"x" * len(PAYLOAD))
-            return VALID
-        self.signature.side_effect = mutate
-        self.assertEqual(self.request()["status"], "failed")
+        for evidence in (VALID, dict(VALID, signature_index=None, signature_index_evidence="single_signature")):
+            with self.subTest(evidence=evidence):
+                def mutate(path):
+                    path.write_bytes(b"x" * len(PAYLOAD))
+                    return evidence
+                self.signature.side_effect = mutate
+                result = self.request()
+                self.assertEqual(result["status"], "failed")
+                self.assertFalse(result["installed"])
 
     def test_partial_and_write_failure_cleanup(self):
         for error in (PermissionError("no write"), OSError("disk full"), TimeoutError("network"),
@@ -386,15 +405,19 @@ class VerificationTests(unittest.TestCase):
         self.transfer.assert_not_called()
 
     def test_cleanup_failure_cannot_report_verified(self):
-        real_temp = tempfile.TemporaryDirectory()
-        self.addCleanup(real_temp.cleanup)
-        manager = MagicMock()
-        manager.__enter__.return_value = real_temp.name
-        manager.__exit__.side_effect = PermissionError("cannot clean temp")
-        with patch.object(msvc.tempfile, "TemporaryDirectory", return_value=manager), redirect_stdout(io.StringIO()):
-            result = msvc.download_verified_runtime(confirm=Mock(return_value="YES"))
-        self.assertEqual(result["status"], "failed")
-        self.assertIn("cleanup", result["detail"])
+        for evidence in (VALID, dict(VALID, signature_index=None, signature_index_evidence="single_signature")):
+            with self.subTest(evidence=evidence):
+                real_temp = tempfile.TemporaryDirectory()
+                self.addCleanup(real_temp.cleanup)
+                manager = MagicMock()
+                manager.__enter__.return_value = real_temp.name
+                manager.__exit__.side_effect = PermissionError("cannot clean temp")
+                self.signature.return_value = evidence
+                with patch.object(msvc.tempfile, "TemporaryDirectory", return_value=manager), redirect_stdout(io.StringIO()):
+                    result = msvc.download_verified_runtime(confirm=Mock(return_value="YES"))
+                self.assertEqual(result["status"], "failed")
+                self.assertFalse(result["installed"])
+                self.assertIn("cleanup", result["detail"])
 
     def test_signature_command_is_static_and_never_executes_candidate(self):
         self.signature_patcher.stop()
@@ -453,13 +476,23 @@ class NativeTrustPolicyTests(unittest.TestCase):
         self.blob = ctypes.create_string_buffer(b"fake DER")
         self.context = msvc._CERT_CONTEXT_PREFIX(1, ctypes.addressof(self.blob), len(b"fake DER"))
         self.leaf = msvc._CRYPT_PROVIDER_CERT_PREFIX(ctypes.sizeof(msvc._CRYPT_PROVIDER_CERT_PREFIX), ctypes.addressof(self.context))
+        self.signer_state = msvc._CRYPT_PROVIDER_SGNR_PREFIX()
+        self.signer_state.cbStruct = ctypes.sizeof(self.signer_state)
+        self.signer_state.csCertChain = 1
+        self.signer_state.pasCertChain = ctypes.addressof(self.leaf)
+        self.provider_state = msvc._CRYPT_PROVIDER_DATA_PREFIX()
+        self.provider_state.cbStruct = ctypes.sizeof(self.provider_state)
+        self.provider_state.csSigners = 1
+        self.provider_state.pasSigners = ctypes.addressof(self.signer_state)
         self.verify_status = 0
+        self.state_handle = 33
         self.verified_index = 0
+        self.secondary_count = 0
         self.close_status = 0
         self.states = []
         self.publisher = "Microsoft Corporation"
-        self.provider = Mock(return_value=44)
-        self.signer = Mock(return_value=55)
+        self.provider = Mock(return_value=ctypes.addressof(self.provider_state))
+        self.signer = Mock(return_value=ctypes.addressof(self.signer_state))
         self.certificate = Mock(return_value=ctypes.pointer(self.leaf))
         self.verify = Mock(side_effect=self.fake_verify)
         self.name = Mock(side_effect=self.fake_name)
@@ -482,9 +515,13 @@ class NativeTrustPolicyTests(unittest.TestCase):
         if value.dwStateAction == 1:
             settings = value.pSignatureSettings.contents
             self.assertEqual(settings.cbStruct, ctypes.sizeof(msvc._WINTRUST_SIGNATURE_SETTINGS))
-            self.assertEqual((settings.dwIndex, settings.dwFlags, settings.dwVerifiedSigIndex), (0, 1, 0xffffffff))
-            settings.dwVerifiedSigIndex = self.verified_index
-            value.hWVTStateData = 33
+            self.assertEqual((settings.dwIndex, settings.dwFlags, settings.cSecondarySigs, settings.dwVerifiedSigIndex),
+                             (0, 3, 0xffffffff, 0xffffffff))
+            if self.verified_index is not None:
+                settings.dwVerifiedSigIndex = self.verified_index
+            if self.secondary_count is not None:
+                settings.cSecondarySigs = self.secondary_count
+            value.hWVTStateData = self.state_handle
             return self.verify_status
         return self.close_status
 
@@ -507,8 +544,8 @@ class NativeTrustPolicyTests(unittest.TestCase):
         self.assertEqual(evidence["thumbprint"], hashlib.sha1(b"fake DER", usedforsecurity=False).hexdigest().upper())
         self.assertEqual(self.states, [1, 2])
         self.provider.assert_called_once_with(33)
-        self.signer.assert_called_once_with(44, 0, 0, 0)
-        self.certificate.assert_called_once_with(55, 0)
+        self.signer.assert_called_once_with(ctypes.addressof(self.provider_state), 0, 0, 0)
+        self.certificate.assert_called_once_with(ctypes.addressof(self.signer_state), 0)
 
     def test_native_nonzero_statuses_are_never_success(self):
         # Positive LONGs, bad digest, invalid timestamp, revocation unavailable,
@@ -532,15 +569,146 @@ class NativeTrustPolicyTests(unittest.TestCase):
             self.native()
         self.assertEqual(self.states, [1, 2, 1, 2])
 
-    def test_native_wrong_or_missing_verified_signature_index_rejected(self):
-        for index in (1, 0xffffffff):
-            with self.subTest(index=index):
+    def test_native_wrong_or_ambiguous_missing_signature_index_rejected(self):
+        for index, count in ((1, 0), (1, 1), (None, 1), (None, None), (None, 0xffffffff)):
+            with self.subTest(index=index, count=count):
                 self.verified_index = index
+                self.secondary_count = count
                 self.states.clear()
-                with self.assertRaisesRegex(msvc.DownloadError, "signature index"):
+                with self.assertRaisesRegex(msvc.DownloadError, "signature index.*reported=0x"):
                     self.native()
                 self.assertEqual(self.states, [1, 2])
         self.provider.assert_not_called()
+
+    def test_unwritten_index_only_accepted_with_proven_unique_signature(self):
+        self.verified_index = None  # API does not modify the sentinel
+        self.secondary_count = 0    # explicitly writes the requested count
+        evidence = self.native()
+        self.assertIsNone(evidence["signature_index"])
+        self.assertEqual(evidence["signature_requested_index"], 0)
+        self.assertEqual(evidence["secondary_signature_count"], 0)
+        self.assertEqual(evidence["provider_signer_count"], 1)
+        self.assertEqual(evidence["signature_index_evidence"], "single_signature")
+        msvc._validate_evidence(evidence)
+        self.assertEqual(self.states, [1, 2])
+
+    def test_reported_primary_with_secondary_signatures_is_not_a_fallback(self):
+        self.verified_index = 0
+        self.secondary_count = 2
+        result = self.native()
+        self.assertEqual(result["signature_index"], 0)
+        self.assertEqual(result["secondary_signature_count"], 2)
+        self.assertEqual(result["signature_index_evidence"], "reported")
+        self.assertEqual(self.states, [1, 2])  # no secondary signature retry
+        msvc._validate_evidence(result)
+
+    def test_unwritten_index_with_ambiguous_provider_signers_is_rejected(self):
+        self.verified_index = None
+        for count in (0, 2):
+            with self.subTest(count=count):
+                self.provider_state.csSigners = count
+                self.states.clear()
+                with self.assertRaisesRegex(msvc.DownloadError, "signer state"):
+                    self.native()
+                self.assertEqual(self.states, [1, 2])
+        self.signer.assert_not_called()
+
+    def test_signer_error_or_missing_chain_rejected_even_with_zero_native_status(self):
+        self.verified_index = None
+        for error, count, kind in ((1, 1, 0), (0, 0, 0), (0, 1, 0x10)):
+            with self.subTest(error=error, count=count, kind=kind):
+                self.signer_state.dwError = error
+                self.signer_state.csCertChain = count
+                self.signer_state.dwSignerType = kind
+                self.states.clear()
+                with self.assertRaisesRegex(msvc.DownloadError, "signer or certificate chain"):
+                    self.native()
+                self.assertEqual(self.states, [1, 2])
+        self.certificate.assert_not_called()
+
+    def test_unwritten_index_with_inconsistent_signer_or_certificate_pointer_fails(self):
+        self.verified_index = None
+        self.signer.return_value = ctypes.addressof(self.leaf)
+        with self.assertRaisesRegex(msvc.DownloadError, "inconsistent Authenticode provider signer"):
+            self.native()
+        self.signer.return_value = ctypes.addressof(self.signer_state)
+        unrelated = msvc._CRYPT_PROVIDER_CERT_PREFIX(ctypes.sizeof(self.leaf), self.leaf.pCert)
+        self.certificate.return_value = ctypes.pointer(unrelated)
+        with self.assertRaisesRegex(msvc.DownloadError, "Missing verified signing certificate"):
+            self.native()
+        self.assertEqual(self.states, [1, 2, 1, 2])
+
+    def test_unwritten_index_cannot_override_native_failure_or_other_publisher(self):
+        self.verified_index = None
+        for status in (0x80092013, 0x80096010, 0x800B0100, 0x800B0109, 0x800B010C):
+            # Offline revocation, bad digest, no signature, untrusted root, revoked cert.
+            with self.subTest(status=status):
+                self.states.clear()
+                self.verify_status = status
+                with self.assertRaisesRegex(msvc.DownloadError, "trust check failed"):
+                    self.native()
+                self.assertEqual(self.states, [1, 2])
+        self.provider.assert_not_called()
+        self.verify_status = 0
+        self.publisher = "Other Vendor"
+        with self.assertRaisesRegex(msvc.DownloadError, "Unexpected signing publisher"):
+            self.native()
+        self.assertEqual(self.states, [1, 2, 1, 2])
+
+    def test_parent_rejects_unconfirmed_or_forged_index_evidence(self):
+        for changes in ({"signature_index": None}, {"signature_index": False},
+                        {"signature_index": None, "signature_index_evidence": "single_signature", "secondary_signature_count": None},
+                        {"signature_index": None, "signature_index_evidence": "single_signature", "secondary_signature_count": 1},
+                        {"signature_index": None, "signature_index_evidence": "single_signature", "provider_signer_count": 2},
+                        {"signature_index": None, "signature_index_evidence": "single_signature", "secondary_signature_count": False},
+                        {"signature_requested_index": 1}, {"provider_signer_count": True}):
+            with self.subTest(changes=changes), self.assertRaises(msvc.DownloadError):
+                msvc._validate_evidence(dict(VALID, **changes))
+        evidence = dict(VALID, signature_index=None, signature_index_evidence="single_signature")
+        msvc._validate_evidence(evidence)
+        evidence.pop("signature_index")
+        with self.assertRaises(msvc.DownloadError):
+            msvc._validate_evidence(evidence)
+
+    def test_count_boundaries_do_not_relax_single_signature_evidence(self):
+        # Counts are DWORD output metadata, never a loop or allocation size.
+        for count in (None, 0, 1, 0xfffffffe):
+            with self.subTest(count=count):
+                msvc._validate_evidence(dict(VALID, secondary_signature_count=count))
+        for count in (-1, 0xffffffff, 0x100000000, True, 0.0, "0"):
+            with self.subTest(count=count), self.assertRaises(msvc.DownloadError):
+                msvc._validate_evidence(dict(VALID, secondary_signature_count=count))
+        single = dict(VALID, signature_index=None, signature_index_evidence="single_signature")
+        for count in (None, 1, 0xfffffffe):
+            with self.subTest(count=count), self.assertRaises(msvc.DownloadError):
+                msvc._validate_evidence(dict(single, secondary_signature_count=count))
+        for count in (None, 0, 2, -1, 0xffffffff, True, 1.0, "1"):
+            with self.subTest(provider_count=count), self.assertRaises(msvc.DownloadError):
+                msvc._validate_evidence(dict(single, provider_signer_count=count))
+
+    def test_null_index_without_native_state_is_rejected(self):
+        self.verified_index = None
+        self.state_handle = 0
+        with self.assertRaisesRegex(msvc.DownloadError, "Missing Authenticode provider state"):
+            self.native()
+        self.provider.assert_not_called()
+        self.assertEqual(self.states, [1, 2])
+
+    def test_invalid_primary_with_secondary_signatures_never_retries(self):
+        self.secondary_count = 2
+        self.verified_index = 0
+        self.verify_status = 0x80096010
+        with self.assertRaisesRegex(msvc.DownloadError, "trust check failed"):
+            self.native()
+        self.provider.assert_not_called()
+        self.assertEqual(self.states, [1, 2])
+
+    def test_partial_result_without_thumbprint_remains_invalid(self):
+        # A copied report excerpt is not the complete worker protocol.
+        evidence = dict(VALID, signature_index=None, signature_index_evidence="single_signature")
+        evidence.pop("thumbprint")
+        with self.assertRaisesRegex(msvc.DownloadError, "thumbprint"):
+            msvc._validate_evidence(evidence)
 
     def test_native_state_cleanup_failure_prevents_verified_evidence(self):
         self.close_status = 1
@@ -557,6 +725,14 @@ class NativeTrustPolicyTests(unittest.TestCase):
         self.assertEqual(msvc._WINTRUST_DATA.pFile.offset, 40)
         self.assertEqual(msvc._WINTRUST_DATA.hWVTStateData.offset, 56)
         self.assertEqual(msvc._WINTRUST_DATA.pSignatureSettings.offset, 80)
+        self.assertEqual(msvc._WINTRUST_SIGNATURE_SETTINGS.cSecondarySigs.offset, 12)
+        self.assertEqual(msvc._WINTRUST_SIGNATURE_SETTINGS.dwVerifiedSigIndex.offset, 16)
+        self.assertEqual(msvc._WINTRUST_SIGNATURE_SETTINGS.pCryptoPolicy.offset, 24)
+        self.assertEqual(ctypes.sizeof(msvc._CRYPT_PROVIDER_DATA_PREFIX), 136)
+        self.assertEqual(msvc._CRYPT_PROVIDER_DATA_PREFIX.csSigners.offset, 120)
+        self.assertEqual(msvc._CRYPT_PROVIDER_DATA_PREFIX.pasSigners.offset, 128)
+        self.assertEqual(ctypes.sizeof(msvc._CRYPT_PROVIDER_SGNR_PREFIX), 48)
+        self.assertEqual(msvc._CRYPT_PROVIDER_SGNR_PREFIX.dwError.offset, 40)
 
     def test_native_system_dll_resolution_uses_system32_only(self):
         dlls = Mock(side_effect=[MagicMock(), MagicMock()])

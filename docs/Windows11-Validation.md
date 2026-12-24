@@ -174,3 +174,56 @@ O commit de código original foi preservado localmente. A segunda alteração é
 ## 8. Revisão para publicação
 
 O diff de código contém 21 arquivos de código, configuração de distribuição, testes, documentação e tradução. O único binário modificado é o catálogo gettext compilado `dragonic.mo`; não é um modelo, DLL ou executável. `Config.json` contém defaults, com `models_directory: "Models"` e `last_model_path: ""`. Nenhum modelo GGUF, ambiente virtual, histórico, log, arquivo pessoal ou credencial foi identificado entre os arquivos rastreados e as mudanças revisadas. Esta revisão é do conteúdo a publicar, não uma auditoria completa de toda a história do repositório.
+
+
+## 9. Validação real P0.2-A-R2 — Dragonic V4.1.0 Beta
+
+**Data:** 22/12/2026 (horário de Brasília). **Branch de desenvolvimento:** `feature/v4.1.0-windows-dependencies`. **Base:** `85cc0e98789e8805171347637ee83ddaf2dd3b95`. Esta seção é uma evidência adicional da V4.1.0 Beta, distinta da auditoria histórica V4.0.0 acima; não altera o resultado de 15/15 daquela versão. O teste foi realizado e informado pelo mantenedor em Windows 11 x64 com Python 3.12, usando o ZIP candidato P0.2-A-R2 (sem commit R2 na ocasião). Não foi repetido diretamente pela revisora.
+
+### Falha anterior e correção
+
+No teste P0.2-A-R1, o download autorizado terminava com `failed`, `installed: false` e `DownloadError: Windows did not confirm the selected embedded signature index.`. A comparação de `dwVerifiedSigIndex` com zero ocorria depois de WinVerifyTrust retornar zero e antes da recuperação da identidade do editor. A captura anterior não mostrou o valor bruto retornado (sentinela ou índice diferente), portanto a causa exata do comportamento do provedor na chamada R1 não foi isolada.
+
+A R2 mantém seleção da assinatura primária (`dwIndex=0`, `WSS_VERIFY_SPECIFIC`) e solicita também a contagem (`WSS_GET_SECONDARY_SIG_COUNT`). As saídas são inicializadas com sentinelas. Um índice reportado diferente de zero é recusado. Se o índice não for reportado, somente se aceita a seleção inequívoca quando a contagem retornada de secundárias é exatamente zero e o estado de confiança único contém exatamente um signatário sem erro, não timestamp, com cadeia de certificados e identidade Microsoft verificadas. O índice não reportado continua `null`, com evidência `single_signature`. Não há retry de assinatura secundária. Em arquivos com secundárias e índice primário explicitamente confirmado, apenas a assinatura primária selecionada foi validada, não todas as secundárias. O status WinVerifyTrust deve ser zero; cadeia, revogação, editor Microsoft, hash antes/depois e fechamento/limpeza continuam exigidos.
+
+### Resultado do reteste do mantenedor
+
+Trecho da saída informado pelo mantenedor (sem caminhos ou dados pessoais):
+
+```json
+{
+  "status": "verified",
+  "bytes": 18863152,
+  "sha256": "7aca0477c32519e54d888102ecf02495c8c05f83d61858a73bf75958ddc29835",
+  "signature": {
+    "status": "Valid",
+    "type": "Authenticode",
+    "publisher": "Microsoft Corporation",
+    "chain_valid": true,
+    "trust_policy": "WinVerifyTrust/Authenticode",
+    "signature_requested_index": 0,
+    "signature_index": null,
+    "secondary_signature_count": 0,
+    "provider_signer_count": 1,
+    "signature_index_evidence": "single_signature"
+  },
+  "installed": false
+}
+```
+
+A transcrição recebida não inclui todos os campos da saída completa (por exemplo, o thumbprint); o código continua a exigir o thumbprint válido observado do certificado. Não foi reconstruída nem inventada evidência omitida. O resultado `verified` relatado é consistente com a rota R2 de contagem explícita zero e signatário único, e resolve o problema observado naquele fluxo positivo. A ausência de índice informado na R2 é confirmada por `null`; isso não comprova retroativamente o valor bruto da R1.
+
+A URL x64 oficial `https://aka.ms/vc14/vc_redist.x64.exe` é móvel, conforme a [documentação Microsoft](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/). O SHA-256 acima identifica os bytes observados neste teste, não é hash oficial publicado, não é pin para futuras versões e não é prova de autenticidade por si só. Não houve novo download pela revisora nesta etapa.
+
+### Separação entre download e instalação
+
+| Verificação | Estado |
+|---|---|
+| Windows 11 x64 / Python 3.12: download autorizado e Authenticode | **PASSOU** no cenário real relatado: 18.863.152 bytes, `Valid`, editor Microsoft, cadeia válida e evidência `single_signature`. |
+| Instalação/execução do Redistributable | **NÃO EXECUTADO**, por design e restrição da fase. `installed: false`. |
+| Inicialização do backend após esse download | **FALHOU**, conforme relatado, ao carregar `llama.dll` ou alguma dependência. Não foi identificado qual componente causou a falha; baixar/verificar não instala MSVC, e MSVC não é necessariamente a única dependência possível. |
+| Limpeza da pasta temporária | O código só retorna `verified` depois de finalizar o contexto de limpeza sem erro. Sucesso relatado é consistente com isso. A ausência física do arquivo na máquina do mantenedor não foi examinada separadamente. |
+| Casos negativos reais Windows: assinatura inválida/ambígua/múltipla, editor diferente, revogação, manipulação, timeout e falha de limpeza | **NÃO EXECUTADO** nesta fase; cobertos por mocks/ensaios locais de regressão, não por certificados reais. |
+| Windows 10, Windows 11 Python 3.13, outros backends, instalação assistida e inferência real nesta revisão | **NÃO EXECUTADO**. |
+
+Não se considera um único sucesso suficiente para certificar todos os cenários. Uma versão diferente do Redistributable pode ter outro hash, cadeia e multiplicidade de assinaturas. Ausência de índice com contagem desconhecida/não zero é falha fechada, não uma seleção alternativa. Os testes automatizados Linux da revisão final são independentes do teste real acima; o novo código testado no Windows permanece inalterado, e os testes adicionais exercitam casos negativos e limites da evidência. P0.2-B (instalação assistida) não foi iniciada.
