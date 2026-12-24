@@ -312,12 +312,17 @@ class VerificationTests(unittest.TestCase):
         return result
 
     def test_consent_denied_does_not_create_temp_or_connect(self):
-        for no in ("", "no", "yes", "YES please", None):
+        for no in ("", "   ", "n", " NÃO ", "nao", " NO ", "YES please", "s im", None):
             with self.subTest(no=no), patch.object(msvc.tempfile, "TemporaryDirectory") as tmp:
                 self.assertEqual(self.request(no)["status"], "cancelled")
                 tmp.assert_not_called()
         self.transfer.assert_not_called()
         self.signature.assert_not_called()
+
+    def test_bilingual_affirmative_download_consent(self):
+        for yes in ("s", " SIM ", "y", " YeS ", "yes"):
+            with self.subTest(yes=yes):
+                self.assertEqual(self.request(yes)["status"], "verified")
 
     def test_eof_or_interrupt_declines(self):
         for error in (EOFError(), KeyboardInterrupt()):

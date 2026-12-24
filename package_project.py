@@ -15,7 +15,7 @@ EXCLUDED_NAMES = {"servidores.json", ".env", ".env.local", "Config.local.json"}
 EXCLUDED_SUFFIXES = {".gguf", ".bin", ".pyc", ".pyo", ".log", ".tmp", ".pem", ".key"}
 ROOT_FILES = {
     "Backup_Chat.py", "Benchmark.py", "Model_Loader.py", "Chat.py", "Chat_History.py",
-    "Check_Size.py", "Config.json", "Diagnostics.py", "MSVC_Download.py", "package_project.py", "Interface_CLI.py",
+    "Check_Size.py", "Config.json", "Diagnostics.py", "MSVC_Download.py", "MSVC_Assisted.py", "package_project.py", "Interface_CLI.py",
     "LICENSE", "Main.py", "Profiles.py", "MCP_Integrations.py", "MCP_Local.py", "README.md",
     "install_linux.sh", "install_windows.ps1", "requirements.txt", "Commands.json", "i18n.py"
 }

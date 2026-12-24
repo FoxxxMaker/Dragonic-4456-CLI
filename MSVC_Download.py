@@ -532,6 +532,17 @@ def _file_sha256(path, expected):
     return digest.hexdigest()
 
 
+def request_consent(confirm, prompt):
+    """Only an explicit affirmative token authorizes the operation at hand."""
+    try:
+        answer = confirm(prompt)
+    except (EOFError, KeyboardInterrupt, OSError):
+        return False
+    if not isinstance(answer, str):
+        return False
+    return answer.strip().casefold() in {"s", "sim", "y", "yes"}
+
+
 def download_verified_runtime(*, confirm=input):
     """Ask explicit consent, verify a fresh download and remove it.
 
@@ -545,11 +556,7 @@ def download_verified_runtime(*, confirm=input):
     print("Optional download: Microsoft Visual C++ Redistributable x64 (native C++ runtime).")
     print("Official source: " + OFFICIAL_URL)
     print("Download and verify only; no installation, execution or elevation. The temporary file will be removed.")
-    try:
-        consent = confirm("Authorize this download? Type YES to consent: ")
-    except (EOFError, KeyboardInterrupt, OSError):
-        consent = ""
-    if consent != "YES":
+    if not request_consent(confirm, "Authorize this download? / Autorizar download? [s/sim/y/yes; n/não/no]: "):
         return {"status": "cancelled", "detail": "No download authorized."}
     try:
         with tempfile.TemporaryDirectory(prefix="dragonic-msvc-") as directory:
