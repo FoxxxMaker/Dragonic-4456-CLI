@@ -27,6 +27,7 @@ from MSVC_Download import (
 # Windows execution boundary and handle locking before any real use.
 _SIMULATED_ARGUMENTS = ("/install", "/passive", "/norestart")
 _REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+_WINDOWS = os.name == "nt"
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,13 @@ class _FileIdentity:
     size: int
     mtime_ns: int
     ctime_ns: int
+    birthtime_ns: int | None
+
+
+@dataclass(frozen=True)
+class _RetainedIdentity:
+    by_path: _FileIdentity
+    by_fd: _FileIdentity
 
 
 def _check_non_reparse(info, *, directory=False):
@@ -98,7 +106,25 @@ def _owned_fixture_directory():
 
 def _identity(info):
     _check_non_reparse(info)
-    return _FileIdentity(info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    return _FileIdentity(info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+                         info.st_ctime_ns, getattr(info, "st_birthtime_ns", None))
+
+
+def _bind_retained_identity(by_path, handle):
+    by_fd = _identity(os.fstat(handle.fileno()))
+    if _WINDOWS:
+        # CPython 3.12/3.13 win32_xstat copies creation time to st_ctime,
+        # while fstat can expose NTFS change time. Those are not comparable.
+        # Keep BOTH original ctimes for same-API checks, and require matching
+        # creation time, file ID, volume, byte length and last write time.
+        def common(info):
+            return (info.device, info.inode, info.size, info.mtime_ns, info.birthtime_ns)
+        matches = by_path.birthtime_ns is not None and common(by_path) == common(by_fd)
+    else:
+        matches = by_path == by_fd
+    if not matches:
+        raise DownloadError("Temporary path and retained handle identity do not match.")
+    return _RetainedIdentity(by_path, by_fd)
 
 
 def _hash_open(handle, expected_size):
@@ -116,9 +142,12 @@ def _hash_open(handle, expected_size):
 
 
 def _assert_identity(path, handle, original, directory_id):
-    if (_directory_identity(path.parent) != directory_id
-            or _identity(path.lstat()) != original or _identity(os.fstat(handle.fileno())) != original):
-        raise DownloadError("Temporary file or directory was replaced or modified.")
+    if _directory_identity(path.parent) != directory_id:
+        raise DownloadError("Temporary directory was replaced or modified.")
+    if _identity(path.lstat()) != original.by_path:
+        raise DownloadError("Temporary file path identity changed (lstat).")
+    if _identity(os.fstat(handle.fileno())) != original.by_fd:
+        raise DownloadError("Retained file handle identity changed (fstat).")
 
 
 def _verify_retained(path, handle, original, directory_id, expected_hash, verify):
@@ -129,12 +158,12 @@ def _verify_retained(path, handle, original, directory_id, expected_hash, verify
     No real launch follows these checks in B1.
     """
     _assert_identity(path, handle, original, directory_id)
-    if _hash_open(handle, original.size) != expected_hash:
+    if _hash_open(handle, original.by_fd.size) != expected_hash:
         raise DownloadError("Temporary file hash changed before verification.")
     evidence = verify(path)
     _validate_evidence(evidence)
     _assert_identity(path, handle, original, directory_id)
-    if _hash_open(handle, original.size) != expected_hash:
+    if _hash_open(handle, original.by_fd.size) != expected_hash:
         raise DownloadError("Temporary file hash changed during verification.")
     _assert_identity(path, handle, original, directory_id)
     return dict(evidence)
@@ -259,20 +288,21 @@ def simulate_assisted_install(preflight, native, *, services=None, confirm=input
                 os.close(descriptor)
                 raise
             with handle:
-                _assert_identity(candidate, handle, current, directory_id)
+                retained = _bind_retained_identity(current, handle)
+                _assert_identity(candidate, handle, retained, directory_id)
                 digest = _hash_open(handle, size)
-                first = _verify_retained(candidate, handle, current, directory_id, digest, services.signature_fixture)
+                first = _verify_retained(candidate, handle, retained, directory_id, digest, services.signature_fixture)
                 print("Mock artifact verified. A real installation would modify system components and may require UAC.")
                 print("This step only simulates installation with /norestart; no executable is launched.")
                 if not request_consent(confirm, "Authorize simulated installation? / Autorizar instalação simulada? [s/sim/y/yes; n/não/no]: "):
                     result = _result("installation_declined", "Mock download verified; simulated installation declined.")
                 else:
-                    second = _verify_retained(candidate, handle, current, directory_id, digest, services.signature_fixture)
+                    second = _verify_retained(candidate, handle, retained, directory_id, digest, services.signature_fixture)
                     if first["thumbprint"].casefold() != second["thumbprint"].casefold():
                         raise DownloadError("Mock signing certificate changed between verifications.")
                     # Last observable identity check on the retained handle.
                     # The simulated executor has NO path or bytes to execute.
-                    _assert_identity(candidate, handle, current, directory_id)
+                    _assert_identity(candidate, handle, retained, directory_id)
                     plan = SimulationPlan(sha256=digest, size=size)
                     try:
                         raw_code = services.simulate_exit(plan)

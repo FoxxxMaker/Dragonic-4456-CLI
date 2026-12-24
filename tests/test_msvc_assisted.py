@@ -2,12 +2,14 @@
 import hashlib
 import io
 import os
+import stat
 from pathlib import Path
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from dataclasses import FrozenInstanceError
-from unittest.mock import Mock, patch
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
 
 import MSVC_Assisted as assisted
 import MSVC_Download as download
@@ -72,7 +74,7 @@ class AssistedTests(unittest.TestCase):
         self.assertFalse(result["real_execution_enabled"])
         self.assertEqual(result["mode"], "simulation")
         if self.directory is not None:
-            self.assertFalse(self.directory.exists(), "only owned temp directory must be cleaned")
+            self.assertFalse(self.directory.exists(), f"only owned temp directory must be cleaned: {result['detail']}")
         return result, confirm, stdout.getvalue()
 
     def test_no_services_hard_block_before_prompt_or_io(self):
@@ -446,9 +448,78 @@ class AssistedTests(unittest.TestCase):
             with patch.object(assisted.tempfile, "tempdir", str(root)):
                 self.exit.return_value = 1603
                 result, _, _ = self.run_flow()
-                self.assertEqual(result["status"], "simulated_fatal_error")
+                self.assertEqual(result["status"], "simulated_fatal_error", result["detail"])
+                self.assertEqual(result["simulated_exit_code"], 1603)
+                self.signature.assert_has_calls([call(self.candidate)] * 2)
+                self.exit.assert_called_once()
                 self.assertEqual({path: path.read_bytes() for path in personal}, personal)
                 self.assertEqual(set(root.iterdir()), {root / "Config.json", root / "Models", root / "backups_chats"})
+
+    def _windows_stat_fixtures(self, *, change=None):
+        # Python 3.12/3.13 Windows exposes creation time via lstat().st_ctime_ns
+        # and may expose change time via fstat().st_ctime_ns. Model both APIs
+        # with the same real file ID/size/mtime but different timestamps.
+        real_lstat, real_fstat = Path.lstat, os.fstat
+
+        def snapshot(info, **overrides):
+            attributes = {key: getattr(info, key) for key in dir(info) if key.startswith("st_")}
+            return SimpleNamespace(**dict(attributes, **overrides))
+
+        def by_path(path):
+            info = real_lstat(path)
+            if path.name in ("runtime.part", "vc_redist.x64.exe"):
+                return snapshot(info, st_ctime_ns=100, st_birthtime_ns=100)
+            return info
+
+        def by_fd(fd):
+            info = real_fstat(fd)
+            if stat.S_ISREG(info.st_mode):
+                changes = {"st_ctime_ns": 200, "st_birthtime_ns": 100}
+                if change is not None:
+                    changes.update(change(info))
+                return snapshot(info, **changes)
+            return info
+
+        return (patch.object(assisted, "_WINDOWS", True),
+                patch.object(Path, "lstat", by_path),
+                patch.object(assisted.os, "fstat", by_fd))
+
+    def test_windows_distinct_creation_and_change_time_preserves_fatal_exit(self):
+        platform, path_stat, fd_stat = self._windows_stat_fixtures()
+        with platform, path_stat, fd_stat:
+            self.test_personal_model_config_history_not_modified()
+        self.assertEqual(self.signature.call_count, 2)
+        self.runtime.assert_not_called(); self.backend.assert_not_called()
+
+    def test_windows_handle_change_time_drift_after_consent_blocks_dispatch(self):
+        changed = False
+
+        def confirm(prompt):
+            nonlocal changed
+            if "instalação" in prompt:
+                changed = True
+            return "yes"
+
+        platform, path_stat, fd_stat = self._windows_stat_fixtures(
+            change=lambda info: {"st_ctime_ns": 300} if changed else {})
+        with platform, path_stat, fd_stat:
+            result, _, _ = self.run_flow(confirm=confirm)
+        self.assertEqual(result["status"], "simulation_failed", result["detail"])
+        self.assertIn("Retained file handle identity changed (fstat)", result["detail"])
+        self.assertEqual(self.signature.call_count, 1)
+        self.exit.assert_not_called()
+
+    def test_windows_mismatched_common_identity_blocks_dispatch(self):
+        for field, value in (("st_ino", 0), ("st_ino", -1), ("st_dev", -1),
+                             ("st_size", 0), ("st_mtime_ns", 0),
+                             ("st_birthtime_ns", 101), ("st_birthtime_ns", None)):
+            with self.subTest(field=field, value=value):
+                platform, path_stat, fd_stat = self._windows_stat_fixtures(
+                    change=lambda info: {field: value})
+                with platform, path_stat, fd_stat:
+                    result, _, _ = self.run_flow()
+                self.assertEqual(result["status"], "simulation_failed", result["detail"])
+        self.signature.assert_not_called(); self.exit.assert_not_called()
 
     def test_no_real_execution_entrypoint_and_package_inclusion(self):
         root = Path(__file__).resolve().parents[1]
