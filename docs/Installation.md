@@ -60,6 +60,32 @@ In PowerShell, from the project folder, run:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion 3.12 -Launch
 ```
 
+Before installing Python dependencies, the installer performs a read-only Visual C++ v14 x64 runtime check. It reads the 64-bit registry view and checks the existing System32 DLL diagnostic; it does not download or run a Redistributable. These are central-installation observations only: a missing x64 registration (or Installed=0) proves only the absence of that registration, and a DLL not loadable from System32 does not rule out valid app-local libraries. Even an older incompatible registered major runtime family is not proof that the actual backend cannot load. Those cases, inaccessible registry, conflicting version data, legacy v14.0, and mixed DLL evidence produce an inconclusive preflight warning and require the post-install native test. A registered v14 runtime plus loadable DLLs permits continuation, but compatibility remains unverified; the exact wheel minimum is unknown.
+
+The preflight reports the central observations under `registry` and `dlls`, an overall `status`, `decision`, `reason`, and `compatibility`. All supported-architecture Windows paths before native testing carry `compatibility: unverified`. A known unsupported Python architecture (non-64-bit or a known non-x86-64 architecture) blocks immediately, consistent with the installer architecture requirement. An unknown architecture is inconclusive in the diagnostic; the installer still requires its explicit x64 check. A native probe that fails, crashes, times out, produces invalid evidence, or lacks the requested GPU support blocks the install from being declared complete. No fault is attributed specifically to MSVC without evidence.
+
+The checks may also be run separately using the selected Python interpreter:
+
+```powershell
+.\.venv\Scripts\python.exe Diagnostics.py --windows-runtime-preflight
+.\.venv\Scripts\python.exe Diagnostics.py --native-backend-check CPU
+```
+
+Preflight returns 2 for a confirmed blocking prerequisite, 0 for continue/warn/not applicable. A zero preflight exit code is not a pass for the native backend. The native check returns 0 only after successful initialization and cleanup without a GGUF, or 1 if validation fails or is inconclusive. A successful backend check does not verify GGUF inference or Windows release compatibility.
+
+The normal `Diagnostics.py` JSON report provides `backend_status` and `backend_check` for Windows and Linux:
+
+| Status | Meaning |
+|---|---|
+| `not_installed` | Neither distribution metadata nor a discoverable module was found in the diagnostic interpreter. |
+| `initialization_failed` | The installed library's native-process check returned a failure; this does not identify MSVC as the cause. |
+| `initialized` | Native initialization and cleanup passed; CPU/GPU offload capability is reported separately. |
+| `inconclusive` | Module metadata cannot be verified, the probe cannot start or complete, or success evidence is missing/invalid. |
+
+`backend_check.installed` is true when distribution metadata was found, false when neither metadata nor module was found, and null when installation presence is unverified. The existing `backend_inferencia` field remains a readable label and only reports CPU or GPU enabled after verified native initialization. The Windows-specific `windows_backend_check` retains the underlying probe status when available. A timeout or probe-launch/protocol error is not the same as an absent library or a proven runtime incompatibility.
+
+The official runtime version must be at least the version of the compiler toolset used to build the application ([Microsoft documentation](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)). The Windows CPU wheel 0.3.36 was previously inspected for v14 imports, but its exact minimum runtime was not established. The [tagged build workflow](https://github.com/abetlen/llama-cpp-python/blob/v0.3.36/.github/workflows/build-and-release.yaml) uses a Windows 2022 AMD64 runner without pinning a particular MSVC compiler revision.
+
 The installer uses the pinned upstream CPU wheel, checks native initialization, and does not require elevated privileges. If the native import reports a missing MSVC runtime, obtain the official [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/). Do not download individual DLLs. Repeat with 3.13 in a separate fresh checkout or use the clean-install script, which creates an isolated copy.
 
 ```powershell

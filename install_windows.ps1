@@ -95,6 +95,13 @@ if ($effectiveBackend -eq 'CUDA') {
     }
 }
 
+# Standard-library-only diagnostic; run before pip or any native wheel install.
+Write-Host 'Checking Microsoft Visual C++ x64 runtime (read-only) ...'
+& $venvPython (Join-Path $PSScriptRoot 'Diagnostics.py') --windows-runtime-preflight
+if ($LASTEXITCODE -ne 0) {
+    throw 'Windows prerequisite check failed or detected an unsupported Python architecture. Review the diagnostic above. No Redistributable download or installation was attempted.'
+}
+
 Write-Host 'Updating pip ...'
 & $venvPython -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) {
@@ -118,16 +125,14 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host 'Checking dependencies and native library loading ...'
-& $venvPython -c "import sys; sys.path.insert(0, sys.argv[1]); from Diagnostics import windows_native_runtime; print('System MSVC runtime:', windows_native_runtime())" $PSScriptRoot
-if ($LASTEXITCODE -ne 0) { throw 'Windows runtime diagnostic failed.' }
 & $venvPython -m pip check
 if ($LASTEXITCODE -ne 0) {
     throw 'Inconsistent dependencies in the virtual environment.'
 }
 
-& $venvPython -c "import sys; from llama_cpp import Llama, llama_backend_init, llama_backend_free, llama_supports_gpu_offload; import colorama, prompt_toolkit; llama_backend_init(); gpu = llama_supports_gpu_offload(); llama_backend_free(); print('GPU offload:', gpu); sys.exit(0 if sys.argv[1] == 'CPU' or gpu else 1)" $effectiveBackend
+& $venvPython (Join-Path $PSScriptRoot 'Diagnostics.py') --native-backend-check $effectiveBackend
 if ($LASTEXITCODE -ne 0) {
-    throw 'Native backend check failed. Review the traceback above. For missing MSVC runtime, use the official x64 Visual C++ Redistributable: https://aka.ms/vc14/vc_redist.x64.exe . GPU backends may also require matching drivers/runtime. Do not download individual DLLs.'
+    throw 'Native backend check failed. Review the diagnostic above; this does not identify a missing MSVC runtime by itself. For missing MSVC runtime, use the official x64 Visual C++ Redistributable: https://aka.ms/vc14/vc_redist.x64.exe . GPU backends may also require matching drivers/runtime. Do not download individual DLLs.'
 }
 
 & $venvPython -c "import sys; sys.path.insert(0, sys.argv[1]); import Main; print('Dragonic CLI imports OK')" $PSScriptRoot
