@@ -27,7 +27,7 @@ try {
     Expand-Archive -Path $archive -DestinationPath $extract
     $project = Join-Path $extract 'Dragonic-4456-CLI'
     $installer = Join-Path $project 'install_windows.ps1'
-    $installerArgs = @('-ExecutionPolicy', 'Bypass', '-File', $installer, '-Backend', $Backend, '-PythonVersion', $PythonVersion)
+    $installerArgs = @('-ExecutionPolicy', 'Bypass', '-File', $installer, '-Backend', $Backend, '-PythonVersion', $PythonVersion, '-SkipMSVCDownloadOffer')
     if ($Backend -eq 'CUDA') { $installerArgs += @('-CudaVersion', $CudaVersion) }
     & powershell.exe @installerArgs
     if ($LASTEXITCODE -ne 0) { throw 'Windows installer returned an error.' }

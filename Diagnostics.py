@@ -13,6 +13,8 @@ import struct
 import sys
 from pathlib import Path
 
+from MSVC_Download import OFFICIAL_URL as MSVC_OFFICIAL_URL
+
 
 def _memory_bytes(available=False):
     if available and platform.system() == "Linux":
@@ -156,7 +158,6 @@ def windows_native_runtime():
 
 
 MSVC_X64_KEY = r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"
-MSVC_OFFICIAL_URL = "https://aka.ms/vc14/vc_redist.x64.exe"
 # The 0.3.36 CPU wheel's imports establish the v14 family, not its exact
 # minimum runtime. Do not invent a build-number threshold.
 
@@ -389,7 +390,11 @@ def main(argv=None):
                         help="Read-only MSVC x64 preflight before installing native wheels.")
     checks.add_argument("--native-backend-check", choices=("CPU", "Vulkan", "CUDA"),
                         help="Initialize and free the installed backend without GGUF.")
+    parser.add_argument("--offer-msvc-download", action="store_true",
+                        help="Offer an optional verified download after a failed Windows native check.")
     args = parser.parse_args(argv)
+    if args.offer_msvc_download and not args.native_backend_check:
+        parser.error("--offer-msvc-download requires --native-backend-check")
     if args.windows_runtime_preflight:
         result = windows_runtime_preflight()
         print(json.dumps(result, ensure_ascii=True, indent=2))
@@ -409,6 +414,14 @@ def main(argv=None):
     if args.native_backend_check:
         result = native_backend_check(args.native_backend_check)
         print(json.dumps(result, ensure_ascii=True, indent=2))
+        if args.offer_msvc_download and result["status"] != "passed" and platform.system() == "Windows":
+            from MSVC_Download import download_verified_runtime, should_offer_download
+            if should_offer_download(windows_runtime_preflight(), result):
+                print("Central MSVC evidence suggests a possible runtime issue, but the native failure cause is unverified.")
+                print(json.dumps(download_verified_runtime(), ensure_ascii=True, indent=2))
+            else:
+                print("No MSVC download offered: the available evidence does not justify it.")
+        # Download verification never changes the native check result.
         return 0 if result["status"] == "passed" else 1
     content = json.dumps(generate_report(), ensure_ascii=False, indent=2) + "\n"
     if args.output:

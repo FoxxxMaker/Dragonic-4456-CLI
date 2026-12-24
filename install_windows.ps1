@@ -13,7 +13,8 @@ param(
     [string]$CudaVersion = 'cu124',
     [ValidateSet('Auto', '3.12', '3.13')]
     [string]$PythonVersion = 'Auto',
-    [switch]$Launch
+    [switch]$Launch,
+    [switch]$SkipMSVCDownloadOffer
 )
 
 Set-StrictMode -Version Latest
@@ -130,9 +131,14 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Inconsistent dependencies in the virtual environment.'
 }
 
-& $venvPython (Join-Path $PSScriptRoot 'Diagnostics.py') --native-backend-check $effectiveBackend
+if ($SkipMSVCDownloadOffer) {
+    & $venvPython (Join-Path $PSScriptRoot 'Diagnostics.py') --native-backend-check $effectiveBackend
+}
+else {
+    & $venvPython (Join-Path $PSScriptRoot 'Diagnostics.py') --native-backend-check $effectiveBackend --offer-msvc-download
+}
 if ($LASTEXITCODE -ne 0) {
-    throw 'Native backend check failed. Review the diagnostic above; this does not identify a missing MSVC runtime by itself. For missing MSVC runtime, use the official x64 Visual C++ Redistributable: https://aka.ms/vc14/vc_redist.x64.exe . GPU backends may also require matching drivers/runtime. Do not download individual DLLs.'
+    throw 'Native backend check failed. A verified download (if authorized) does not install the runtime. Review the diagnostic above; this does not identify a missing MSVC runtime by itself. For missing MSVC runtime, use the official x64 Visual C++ Redistributable: https://aka.ms/vc14/vc_redist.x64.exe . GPU backends may also require matching drivers/runtime. Do not download individual DLLs.'
 }
 
 & $venvPython -c "import sys; sys.path.insert(0, sys.argv[1]); import Main; print('Dragonic CLI imports OK')" $PSScriptRoot
