@@ -66,7 +66,7 @@ builtins.__import__ = import_hook
 runpy.run_path(sys.argv[1], run_name='__main__')
 """
             result = subprocess.run([sys.executable, "-c", script, str(input_fn)],
-                                       capture_output=True, text=True)
+                                       capture_output=True)
             text = (Path(folder) / "logs" / "dragonic.log").read_text(encoding="utf-8")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Starting Dragonic", text)

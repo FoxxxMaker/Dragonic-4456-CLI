@@ -43,6 +43,8 @@ DEFAULT_CONFIG = {
     "seed": -1,
     "n_threads": 0,
     "chat_format": "auto",
+    "models_directory": "Models",
+    "last_model_path": "",
 }
 
 CONFIG_LIMITS = {
@@ -104,6 +106,12 @@ def validate_config(data):
     ):
         errors.append("diretorio_backup_chats")
         result["diretorio_backup_chats"] = DEFAULT_CONFIG["diretorio_backup_chats"]
+    for key in ("models_directory", "last_model_path"):
+        value = result.get(key)
+        if (not isinstance(value, str) or "\x00" in value or len(value) > 32767
+                or (key == "models_directory" and not value.strip())):
+            errors.append(key)
+            result[key] = DEFAULT_CONFIG[key]
     for key in ("backup_chats_habilitado", "echo", "mcp_local_habilitado"):
         if type(result.get(key)) is not bool:
             errors.append(key)
@@ -134,7 +142,7 @@ def validate_config(data):
 
 def _load_config():
     try:
-        with CONFIG_PATH.open("r", encoding="utf-8") as file:
+        with CONFIG_PATH.open("r", encoding="utf-8-sig") as file:
             data = json.load(file)
         if not isinstance(data, dict):
             raise ValueError(tr("the root must be a JSON object"))

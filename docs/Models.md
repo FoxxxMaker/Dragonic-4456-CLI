@@ -1,6 +1,6 @@
 # GGUF models and chat templates
 
-Dragonic loads individual `.gguf` model files using `llama-cpp-python`. It does not download models automatically. Put the file directly in `Models/` and choose it in the model menu. Architecture and quantization compatibility depend on the installed native backend, not only on the file extension.
+Dragonic loads individual `.gguf` model files using `llama-cpp-python`. It does not download models automatically. Put the file directly in `Models/` (the default) or choose a custom Models folder under System settings > Model and performance. Relative folders are interpreted from the project directory and absolute paths are retained. Spaces and Unicode are preserved. After a successful load, the last selected model is saved; ENTER selects it again when it is still present. Architecture and quantization compatibility depend on the installed native backend, not only on the file extension.
 
 ## Choosing a model
 

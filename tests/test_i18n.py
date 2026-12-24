@@ -63,10 +63,10 @@ class LocalizationTests(unittest.TestCase):
                 self.assertIn("Português (Brasil)", screen)
 
     def test_startup_banner_uses_release_version_in_both_languages(self):
-        self.assertEqual(Main.VERSION_LABEL, "V4.0.0 BETA")
+        self.assertEqual(Main.VERSION_LABEL, "V4.1.0-EXP")
         for language, expected in (
-            ("en_US", "Dragonic 4456 Console V4.0.0 BETA // BIOS MODE"),
-            ("pt_BR", "Console Dragonic 4456 V4.0.0 BETA // MODO BIOS"),
+            ("en_US", "Dragonic 4456 Console V4.1.0-EXP // BIOS MODE"),
+            ("pt_BR", "Console Dragonic 4456 V4.1.0-EXP // MODO BIOS"),
         ):
             with self.subTest(language=language):
                 i18n.set_language(language)
@@ -99,7 +99,7 @@ class LocalizationTests(unittest.TestCase):
             self.assertEqual(Chat._load_config()["language"], "pt_BR")
             self.assertEqual(i18n.tr("Invalid option."), "Opção inválida.")
             Main.change_language()
-            self.assertEqual(json.loads(Chat.CONFIG_PATH.read_text())["language"], "en_US")
+            self.assertEqual(json.loads(Chat.CONFIG_PATH.read_text(encoding="utf-8"))["language"], "en_US")
             self.assertEqual(i18n.tr("Invalid option."), "Invalid option.")
             Main.change_language()
             self.assertEqual(configuration["language"], "en_US")

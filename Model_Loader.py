@@ -27,7 +27,7 @@ def gpu_available():
     """Report whether the current llama.cpp wheel was built with GPU offloading."""
     try:
         from llama_cpp import llama_supports_gpu_offload
-    except ImportError:
+    except (ImportError, OSError, RuntimeError):
         return False
     return bool(llama_supports_gpu_offload())
 
@@ -41,16 +41,26 @@ def embedded_template(model):
     return None
 
 
-def create_formatter(model, template):
+def _new_formatter(**options):
+    """Load the real formatter lazily; unit tests can replace this boundary."""
     from llama_cpp.llama_chat_format import Jinja2ChatFormatter
+    return Jinja2ChatFormatter(**options)
 
+
+def _new_llama(**options):
+    """Initialize the real backend only after the resource checks/consent."""
+    from llama_cpp import Llama
+    return Llama(**options)
+
+
+def create_formatter(model, template):
     def token(name):
         index = getattr(model, name, lambda: -1)()
         internal = getattr(model, "_model", None)
         return internal.token_get_text(index) if internal is not None and index >= 0 else ""
 
-    return Jinja2ChatFormatter(template=template, bos_token=token("token_bos"),
-                               eos_token=token("token_eos"), stop_token_ids=[getattr(model, "token_eos", lambda: -1)()])
+    return _new_formatter(template=template, bos_token=token("token_bos"),
+                          eos_token=token("token_eos"), stop_token_ids=[getattr(model, "token_eos", lambda: -1)()])
 
 
 def configure_template(model, path):
@@ -71,10 +81,8 @@ def configure_template(model, path):
 
 
 def load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0):
-    # Import the native dependency only when a model is actually used.
-    # This lets selection functions and tests run without initializing llama.cpp.
-    from llama_cpp import Llama
-
+    # Keep the GPU capability probe, but defer model construction (and CPU
+    # backend import) until after the resource warning and consent.
     if n_gpu_layers and not gpu_available():
         raise RuntimeError(
             tr("GPU acceleration was selected, but the current llama-cpp-python build is CPU-only. "
@@ -97,7 +105,7 @@ def load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0):
     # A zero setting allows llama-cpp-python to choose its own thread count.
     if n_threads:
         options["n_threads"] = n_threads
-    llm = Llama(**options)
+    llm = _new_llama(**options)
     try:
         configure_template(llm, path)
     except Exception:

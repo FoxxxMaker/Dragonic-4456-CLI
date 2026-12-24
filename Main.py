@@ -1,5 +1,6 @@
 import atexit
 import logging
+import os
 import sys
 import time
 from logging.handlers import RotatingFileHandler
@@ -29,6 +30,10 @@ def configure_logging():
 
 
 if __name__ == "__main__":
+    if os.name == "nt" and not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
+        # Windows terminal streams already support Unicode; redirected streams
+        # may otherwise use a legacy code page and fail on the menu/path text.
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     configure_logging()
     logging.getLogger("dragonic.main").info("Starting Dragonic")
 
@@ -55,12 +60,24 @@ except Exception:
 
 
 LOG = logging.getLogger("dragonic.main")
-MODELS_DIRECTORY = Path(__file__).resolve().parent / "Models"
-VERSION_LABEL = "V4.0.0 BETA"
+PROJECT_ROOT = Path(__file__).resolve().parent
+MODELS_DIRECTORY = PROJECT_ROOT / "Models"
+VERSION_LABEL = "V4.1.0-EXP"
+
+
+def resolve_model_path(value):
+    """Resolve relative model paths against the project, never the current shell."""
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 def list_models(folder=MODELS_DIRECTORY):
-    return sorted(Path(folder).glob("*.gguf"))
+    # iterdir surfaces access errors rather than silently hiding them.
+    try:
+        return sorted(path for path in Path(folder).iterdir()
+                      if path.suffix.lower() == ".gguf" and path.is_file())
+    except FileNotFoundError:
+        return []
 
 
 def show_models(models, output=print):
@@ -69,15 +86,24 @@ def show_models(models, output=print):
         output(f"[{number}] - {file.name}")
 
 
-def load_model(input_fn=input, output=print, folder=MODELS_DIRECTORY):
+def load_model(input_fn=input, output=print, folder=None):
+    if folder is None:
+        folder = resolve_model_path(CHAT.config.get("models_directory", "Models"))
     models = list_models(folder)
     if not models:
         output(tr("No .gguf models were found in the Models folder."))
         return None
     show_models(models, output)
+    saved = CHAT.config.get("last_model_path", "")
+    last = resolve_model_path(saved) if saved else None
+    if last in models:
+        output(tr("Press ENTER to reload the last model: {name}").format(name=last.name))
     while True:
         try:
-            index = int(input_fn(tr("Enter the number of the model to load: ")).strip()) - 1
+            choice = input_fn(tr("Enter the number of the model to load: ")).strip()
+            if not choice and last in models:
+                return last
+            index = int(choice) - 1
         except ValueError:
             output(tr("Enter only the number of a listed model."))
             continue
@@ -87,29 +113,45 @@ def load_model(input_fn=input, output=print, folder=MODELS_DIRECTORY):
 
 
 def get_model():
-    path = load_model()
-    if path is None or not RESOURCE_CHECKS.check_size(path):
-        return None
-    LOG.info("Loading model %s; n_ctx=%s; n_gpu_layers=%s",
-             path.name, CHAT.config.get("n_ctx", 2048), CHAT.config.get("n_gpu_layers", 0))
+    path = None
     try:
+        path = load_model()
+        if path is None or not RESOURCE_CHECKS.check_size(path):
+            return None
+        LOG.info("Loading model %s; n_ctx=%s; n_gpu_layers=%s",
+                 path.name, CHAT.config.get("n_ctx", 2048), CHAT.config.get("n_gpu_layers", 0))
         model_options = {}
         if CHAT.config.get("n_threads", 0) > 0:
             model_options["n_threads"] = CHAT.config["n_threads"]
         model = MODEL_LOADER.load_model(
-            path,
-            CHAT.config.get("n_ctx", 2048),
-            CHAT.config.get("n_gpu_layers", 0),
-            **model_options,
+            path, CHAT.config.get("n_ctx", 2048),
+            CHAT.config.get("n_gpu_layers", 0), **model_options,
         )
-    except (ImportError, OSError, RuntimeError, ValueError) as error:
-        LOG.exception("Failed to load model %s", path.name)
-        INTERFACE.show_message(str(error))
-        input(tr("Press ENTER to return: "))
+    except (EOFError, KeyboardInterrupt):
+        return None
+    except Exception as error:
+        LOG.exception("Failed to select or load model %s", path)
+        # Do not truncate native DLL or Unicode path errors in the fixed-width panel.
+        INTERFACE.show_message(tr("Could not load the model. See the error below."))
+        print(f"{type(error).__name__}: {error}")
+        try:
+            input(tr("Press ENTER to return: "))
+        except (EOFError, KeyboardInterrupt):
+            pass
         return None
     if model is None:
         return None
     LOG.info("Model loaded: %s", path.name)
+    # Only remember successfully initialized models. Failure to save must not
+    # discard a usable loaded model, nor overwrite an earlier valid selection.
+    try:
+        relative = path.relative_to(PROJECT_ROOT)
+        persisted = relative.as_posix()
+    except ValueError:
+        persisted = str(path.absolute())
+    if CHAT.config.get("last_model_path") != persisted:
+        if not _save_change("last_model_path", persisted):
+            LOG.warning("Model loaded but last selection could not be saved")
     return model, path.name
 
 
@@ -167,6 +209,7 @@ SETTINGS_GROUPS = {
         ("n_gpu_layers", "GPU layers (-1 = all)", "int", -1),
         ("n_threads", "CPU threads (0 = automatic)", "int", 0),
         ("chat_format", "Chat format (auto/text)", "format", None),
+        ("models_directory", "Models folder", "path", None),
     ]),
     "5": ("Instructions and output", [
         ("system_prompt", "System prompt", "text", None),
@@ -210,6 +253,21 @@ def _change_setting(key, label, kind, minimum):
     elif kind == "stop":
         value = input(tr("Stop sequences separated by | (empty clears all): "))
         _save_change(key, [item.strip() for item in value.split("|") if item.strip()])
+    elif kind == "path":
+        value = input(tr("New value for {label}: ").format(label=tr(label))).strip()
+        # Explorer's Copy as path may include surrounding double quotes.
+        if len(value) >= 2 and value[0] == value[-1] == '"':
+            value = value[1:-1]
+        try:
+            if not value or not resolve_model_path(value).is_dir():
+                raise ValueError(tr("Models folder does not exist."))
+            # Check actual directory access before persisting.
+            list_models(resolve_model_path(value))
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"{type(error).__name__}: {error}")
+            input(tr("Press ENTER to continue: "))
+        else:
+            _save_change(key, value)
     elif kind == "text":
         value = input(tr("New value for {label}: ").format(label=tr(label))).strip()
         if value:
@@ -340,12 +398,16 @@ def manage_chats():
         loaded = get_model()
         if loaded is not None:
             model, model_name = loaded
-            CHAT.chat(
-                model,
-                initial_history=backup["mensagens"],
-                system_prompt=backup.get("system_prompt"),
-                model_name=model_name,
-            )
+            try:
+                CHAT.chat(
+                    model,
+                    initial_history=backup["mensagens"],
+                    system_prompt=backup.get("system_prompt"),
+                    model_name=model_name,
+                )
+            finally:
+                if hasattr(model, "close"):
+                    model.close()
 
 
 def manage_mcp():
@@ -440,6 +502,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except (EOFError, KeyboardInterrupt):
+        LOG.info("Console input ended")
     except Exception:
         LOG.exception("Unexpected console failure")
         print(tr("An unexpected error occurred. Check the Dragonic log or error output."))

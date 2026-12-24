@@ -1,12 +1,14 @@
 from i18n import tr
 import os
+import sys
 import time
 
 def check_size(path):
     # File size on disk does not determine whether the model fits in memory.
     os.stat(path)
     for i in range(20):
-        os.system("cls" if os.name == "nt" else "clear")
+        if sys.stdout.isatty():
+            os.system("cls" if os.name == "nt" else "clear")
         print(tr("loading model") + "." * (i + 1))
         time.sleep(0.5)
     return True

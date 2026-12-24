@@ -18,6 +18,10 @@ bash install_linux.sh
 
 O instalador prioriza Python 3.13, depois 3.12. Para escolher explicitamente, use `PYTHON=python3.12 bash install_linux.sh` ou `PYTHON=python3.13 bash install_linux.sh`. Ele cria `.venv`, instala wheels binários fixados, verifica dependências e inicializa o backend nativo; não faz compilação C++ local. Se não houver wheel compatível, falha explicitamente.
 
+**V4.1.0-EXP — pré-release experimental:** consulte o [guia Windows em português](Windows-Experimental.pt-BR.md).
+
+No Windows 10/11 x64, extraia o ZIP em uma pasta gravável e dê duplo clique em `Instalar_Dragonic_Windows.cmd`. Ele instala o backend CPU, cria `.venv` e inicia o Dragonic. Se faltar o Visual C++ Redistributable, o instalador pode baixar e instalar o pacote oficial da Microsoft após duas confirmações e verificar o backend novamente. Python 3.12 ou 3.13 x64 precisa estar instalado antes. Para abrir uma instalação existente, use `Abrir_Dragonic_Windows.cmd`.
+
 Baixe de uma fonte confiável um modelo GGUF de chat/instruções (comece por um modelo pequeno quantizado, por exemplo Q4_K_M). Confira a licença dele e coloque o arquivo em `Models/`. Nenhum modelo é incluído no pacote. Inicie:
 
 ```bash

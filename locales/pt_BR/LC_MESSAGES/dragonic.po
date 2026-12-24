@@ -655,3 +655,15 @@ msgstr "Formato do chat (auto = template GGUF, text = prompt simples): "
 
 msgid "Choose auto or text."
 msgstr "Escolha auto ou text."
+
+msgid "Press ENTER to reload the last model: {name}"
+msgstr "Pressione ENTER para recarregar o último modelo: {name}"
+
+msgid "Could not load the model. See the error below."
+msgstr "Não foi possível carregar o modelo. Veja o erro abaixo."
+
+msgid "Models folder"
+msgstr "Pasta dos modelos"
+
+msgid "Models folder does not exist."
+msgstr "A pasta dos modelos não existe."

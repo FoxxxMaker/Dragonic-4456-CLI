@@ -1,4 +1,7 @@
-# Dragonic 4456 CLI — V4.0.0 BETA
+# Dragonic 4456 CLI — V4.1.0-EXP
+
+> **Experimental pre-release.** Windows 10/11 x64 is a test target, not certified support.
+> [Windows guide (EN-US)](docs/Windows-Experimental.en-US.md) · [Guia Windows (PT-BR)](docs/Windows-Experimental.pt-BR.md)
 
 [Português (Brasil)](docs/pt-BR.md)
 
@@ -17,6 +20,10 @@ bash install_linux.sh
 ```
 
 You can also extract the distribution ZIP and run the same installer in its root. The installer selects Python 3.13 first, then 3.12; set `PYTHON=python3.12` to choose explicitly. It creates `.venv`, installs pinned binary wheels, checks dependencies and initializes the native backend. It does not compile C++.
+
+### Windows 10/11 x64
+
+Extract the distribution ZIP into a writable folder and double-click `Instalar_Dragonic_Windows.cmd`. It installs the CPU backend, creates `.venv`, and starts Dragonic when the native check passes. If the Microsoft Visual C++ runtime is missing, the installer downloads only from Microsoft's official URL, verifies the Authenticode signature, asks for consent before the UAC step, and retries the native check. Python 3.12 or 3.13 x64 must be installed first. To launch an existing installation, double-click `Abrir_Dragonic_Windows.cmd`.
 
 Download an instruction-tuned `.gguf` model from a reputable source, check its license, and place it in `Models/`. No model is bundled. Start Dragonic with:
 

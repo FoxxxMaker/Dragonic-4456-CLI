@@ -1,4 +1,6 @@
 import unittest
+import builtins
+from formatter_fixture import FormatterFixtureMixin
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -17,27 +19,49 @@ class ConfirmationTests(unittest.TestCase):
             with self.subTest(response=response), \
                  patch.object(MODEL_LOADER, 'check_resources', return_value=True), \
                  patch('builtins.input', return_value=response) as input_fn, \
-                 patch('llama_cpp.Llama') as llama:
+                 patch.object(MODEL_LOADER, '_new_llama') as llama:
                 self.assertIsNone(MODEL_LOADER.load_model('modelo'))
                 llama.assert_not_called()
                 input_fn.assert_called_once_with('Resources may be insufficient. Continue? [y/N]:')
 
+    def test_cpu_cancel_does_not_import_native_backend_and_accept_surfaces_error(self):
+        original_import = builtins.__import__
+        calls = []
+
+        def native_missing(name, *args, **kwargs):
+            if name == "llama_cpp" or name.startswith("llama_cpp."):
+                calls.append(name)
+                raise RuntimeError("mock native DLL missing")
+            return original_import(name, *args, **kwargs)
+
+        with patch.object(MODEL_LOADER, "check_resources", return_value=True), \
+             patch.object(builtins, "__import__", side_effect=native_missing), \
+             patch.object(builtins, "input", return_value="no"):
+            self.assertIsNone(MODEL_LOADER.load_model("modelo"))
+            self.assertEqual(calls, [])
+        with patch.object(MODEL_LOADER, "check_resources", return_value=True), \
+             patch.object(builtins, "__import__", side_effect=native_missing), \
+             patch.object(builtins, "input", return_value="y"):
+            with self.assertRaisesRegex(RuntimeError, "native DLL missing"):
+                MODEL_LOADER.load_model("modelo")
+        self.assertEqual(calls, ["llama_cpp"])
+
     def test_confirmation_loads_with_original_parameters(self):
         with patch.object(MODEL_LOADER, 'check_resources', return_value=True), \
              patch('builtins.input', return_value=' Y '), \
-             patch('llama_cpp.Llama') as llama, patch.object(MODEL_LOADER, 'configure_template'):
+             patch.object(MODEL_LOADER, '_new_llama') as llama, patch.object(MODEL_LOADER, 'configure_template'):
             self.assertIs(MODEL_LOADER.load_model('modelo', 4096), llama.return_value)
         llama.assert_called_once_with(model_path='modelo', n_ctx=4096, n_gpu_layers=0, verbose=False)
 
     def test_legacy_portuguese_confirmation(self):
         with patch.object(MODEL_LOADER, 'check_resources', return_value=True), \
              patch('builtins.input', return_value=' S '), \
-             patch('llama_cpp.Llama') as llama, patch.object(MODEL_LOADER, 'configure_template'):
+             patch.object(MODEL_LOADER, '_new_llama') as llama, patch.object(MODEL_LOADER, 'configure_template'):
             self.assertIs(MODEL_LOADER.load_model('modelo'), llama.return_value)
 
     def test_no_warning_does_not_prompt(self):
         with patch.object(MODEL_LOADER, 'check_resources', return_value=False), \
-             patch('builtins.input') as input_fn, patch('llama_cpp.Llama'), \
+             patch('builtins.input') as input_fn, patch.object(MODEL_LOADER, '_new_llama'), \
              patch.object(MODEL_LOADER, 'configure_template'):
             MODEL_LOADER.load_model('modelo')
         input_fn.assert_not_called()
@@ -45,7 +69,7 @@ class ConfirmationTests(unittest.TestCase):
     def test_interruption_cancels(self):
         for error in (EOFError, KeyboardInterrupt):
             with patch.object(MODEL_LOADER, 'check_resources', return_value=True), \
-                 patch('builtins.input', side_effect=error), patch('llama_cpp.Llama') as llama:
+                 patch('builtins.input', side_effect=error), patch.object(MODEL_LOADER, '_new_llama') as llama:
                 self.assertIsNone(MODEL_LOADER.load_model('modelo'))
                 llama.assert_not_called()
 
@@ -72,8 +96,9 @@ class ConfirmationTests(unittest.TestCase):
             self.assertTrue(RESOURCE_CHECKS.check_size('modelo'))
 
 
-class ToolContextTests(unittest.TestCase):
+class ToolContextTests(FormatterFixtureMixin, unittest.TestCase):
     def setUp(self):
+        super().setUp()
         self.model = ChatModel()
         self.model.metadata = {'tokenizer.chat_template':
             '{% for m in messages %}[{{ m.role }}]{{ m.content }}{% endfor %}'

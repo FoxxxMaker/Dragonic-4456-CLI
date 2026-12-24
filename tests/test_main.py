@@ -2,6 +2,7 @@ import importlib
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from types import SimpleNamespace
 from pathlib import Path
 
@@ -77,7 +78,8 @@ class ModelSelectionTests(unittest.TestCase):
         Main.RESOURCE_CHECKS.check_size = lambda _: True
         Main.MODEL_LOADER.load_model = lambda *args: arguments.append(args) or "modelo"
         try:
-            result = Main.get_model()
+            with patch.object(Chat, "save_config"):
+                result = Main.get_model()
         finally:
             Chat.config = original_configuration
             Main.load_model = original_load

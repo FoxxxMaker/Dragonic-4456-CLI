@@ -1,6 +1,8 @@
+import os
 import tempfile
 import subprocess
 import unittest
+from formatter_fixture import FormatterFixtureMixin
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -38,7 +40,7 @@ class ChatModel:
         return {"choices": [{"message": {"content": content}}]}
 
 
-class StructuredContextTests(unittest.TestCase):
+class StructuredContextTests(FormatterFixtureMixin, unittest.TestCase):
     def test_counts_rendered_gguf_prompt_with_special_tokens(self):
         model = ChatModel()
         messages = [{"role": "user", "content": "oi"}]
@@ -109,6 +111,7 @@ class StructuredContextTests(unittest.TestCase):
 
 
 class PackageAndDiagnosticsTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "Linux installer only")
     def test_linux_installer_rejects_unsupported_cuda_index(self):
         installer = Path(__file__).resolve().parents[1] / "install_linux.sh"
         result = subprocess.run(["bash", str(installer), "--backend", "cuda", "--cuda-version", "cu126"],
