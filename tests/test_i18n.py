@@ -63,10 +63,10 @@ class LocalizationTests(unittest.TestCase):
                 self.assertIn("Português (Brasil)", screen)
 
     def test_startup_banner_uses_release_version_in_both_languages(self):
-        self.assertEqual(Main.VERSION_LABEL, "V4.1.0-EXP")
+        self.assertEqual(Main.VERSION_LABEL, "v4.1.0-WindowsExperimental BETA")
         for language, expected in (
-            ("en_US", "Dragonic 4456 Console V4.1.0-EXP // BIOS MODE"),
-            ("pt_BR", "Console Dragonic 4456 V4.1.0-EXP // MODO BIOS"),
+            ("en_US", "Dragonic 4456 Console v4.1.0-WindowsExperimental BETA // BIOS MODE"),
+            ("pt_BR", "Console Dragonic 4456 v4.1.0-WindowsExperimental BETA // MODO BIOS"),
         ):
             with self.subTest(language=language):
                 i18n.set_language(language)

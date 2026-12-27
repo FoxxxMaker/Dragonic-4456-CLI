@@ -62,7 +62,7 @@ except Exception:
 LOG = logging.getLogger("dragonic.main")
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIRECTORY = PROJECT_ROOT / "Models"
-VERSION_LABEL = "V4.1.0-EXP"
+VERSION_LABEL = "v4.1.0-WindowsExperimental BETA"
 
 
 def resolve_model_path(value):

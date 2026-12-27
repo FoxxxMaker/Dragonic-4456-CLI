@@ -1,26 +1,36 @@
-# Dragonic 4456 CLI — V4.0.0 BETA
+# Dragonic 4456 CLI v4.1.0-WindowsExperimental
 
-[English (US)](../README.md)
+**BETA · Windows 10/11 x64 · CPU · Python 3.12 x64**
 
-O Dragonic é um aplicativo de terminal para conversar com modelos de linguagem GGUF localmente, usando Python e `llama-cpp-python`. Após instalar as dependências e baixar um modelo, a inferência e as ferramentas locais funcionam sem uma API de IA hospedada.
+[Baixar a prévia](https://github.com/FoxxxMaker/Dragonic-4456-CLI/releases/tag/v4.1.0-WindowsExperimental) · [Guia do Windows](Windows-Experimental.pt-BR.md) · [English (US)](../README.md)
 
-**Escopo da Beta: Linux x86-64, CPU, Python 3.12 ou 3.13.** Windows, Vulkan, CUDA, ROCm e Python 3.14/3.15 não fazem parte do suporte oficial desta Beta. A instalação limpa foi aprovada nas duas versões pelo [GitHub Actions](https://github.com/FoxxxMaker/Dragonic-4456-CLI/actions/runs/49704921402); consulte [o status de testes](Beta.md).
+O Dragonic permite conversar com modelos GGUF no terminal do seu computador. Depois de instalar as dependências e baixar um modelo, você pode conversar sem internet.
+
+> [!WARNING]
+> **Computadores antigos, incluindo os com chipset Intel H61, podem apresentar problemas de compatibilidade com drivers.** Confira nos sites dos fabricantes da placa-mãe e da GPU se há drivers para o seu hardware e sua versão do Windows. Comece em modo CPU (`n_gpu_layers=0`). Se Vulkan ou CUDA falhar, teste novamente com o instalador para CPU. A compatibilidade varia de máquina para máquina.
 
 ## Instalação
+
+### Windows 10/11 x64
+
+1. Extraia o ZIP inteiro em uma pasta nova com permissão de escrita. Guarde uma cópia da instalação anterior e dos backups.
+2. Dê dois cliques em `Instalar_Dragonic_Windows.cmd`. Ele reutiliza o Python 3.12 x64 ou pede autorização para instalar o CPython 3.12.10 assinado na sua conta. O reparo opcional do Visual C++ pode pedir permissão de administrador.
+3. Coloque um modelo de chat `.gguf` confiável em `Models/`. Confira a licença e os requisitos de memória. O pacote não inclui modelos.
+4. Abra `Abrir_Dragonic_Windows.cmd`. Pressione Enter e escolha **1** para selecionar um modelo ou **6** para mudar o idioma da interface.
+
+A instalação assistida e o fluxo de elevação pelo UAC ainda precisam de validação completa no Windows. Consulte o [guia com alternativas e diagnóstico](Windows-Experimental.pt-BR.md).
+
+### Linux x86-64
 
 Instale Python 3.12 ou 3.13 com `venv` e pip, mantenha acesso à internet durante a instalação e deixe memória e espaço em disco suficientes para os modelos. Clone o repositório (ou extraia o ZIP da distribuição):
 
 ```bash
-git clone https://github.com/FoxxxMaker/Dragonic-4456-CLI.git
+git clone --branch v4.1.0-WindowsExperimental https://github.com/FoxxxMaker/Dragonic-4456-CLI.git
 cd Dragonic-4456-CLI
 bash install_linux.sh
 ```
 
 O instalador prioriza Python 3.13, depois 3.12. Para escolher explicitamente, use `PYTHON=python3.12 bash install_linux.sh` ou `PYTHON=python3.13 bash install_linux.sh`. Ele cria `.venv`, instala wheels binários fixados, verifica dependências e inicializa o backend nativo; não faz compilação C++ local. Se não houver wheel compatível, falha explicitamente.
-
-**V4.1.0-EXP — pré-release experimental:** consulte o [guia Windows em português](Windows-Experimental.pt-BR.md).
-
-No Windows 10/11 x64, extraia o ZIP em uma pasta gravável e dê duplo clique em `Instalar_Dragonic_Windows.cmd`. Ele instala o backend CPU, cria `.venv` e inicia o Dragonic. Se faltar o Visual C++ Redistributable, o instalador pode baixar e instalar o pacote oficial da Microsoft após duas confirmações e verificar o backend novamente. Python 3.12 ou 3.13 x64 precisa estar instalado antes. Para abrir uma instalação existente, use `Abrir_Dragonic_Windows.cmd`.
 
 Baixe de uma fonte confiável um modelo GGUF de chat/instruções (comece por um modelo pequeno quantizado, por exemplo Q4_K_M). Confira a licença dele e coloque o arquivo em `Models/`. Nenhum modelo é incluído no pacote. Inicie:
 

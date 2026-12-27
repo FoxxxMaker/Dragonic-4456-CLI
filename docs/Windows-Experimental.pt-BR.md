@@ -1,41 +1,41 @@
-# Dragonic-4456-CLI V4.1.0-EXP — Guia Windows 10 e 11 (PT-BR)
+# Dragonic 4456 CLI v4.1.0-WindowsExperimental — Guia do Windows
 
-**Pré-release experimental.** Não é uma versão estável, nem certificada para Windows. Use uma VM ou máquina de testes e faça backup de arquivos importantes. O fluxo de reparo com elevação UAC foi testado com mocks; a execução real continua pendente de validação. Não substitua uma instalação estável por esta candidata.
+**BETA para Windows 10/11 x64** · [English (US)](Windows-Experimental.en-US.md) · [Baixar](https://github.com/FoxxxMaker/Dragonic-4456-CLI/releases/tag/v4.1.0-WindowsExperimental)
 
-[English (US)](Windows-Experimental.en-US.md) | [Instalação técnica](Installation.md)
+> [!WARNING]
+> **Computadores antigos, incluindo os com chipset Intel H61, podem apresentar problemas de compatibilidade com drivers.** Confira nos sites dos fabricantes da placa-mãe e da GPU se há drivers para o seu hardware e sua versão do Windows. Comece em modo CPU (`n_gpu_layers=0`). Se Vulkan ou CUDA falhar, teste novamente com o instalador para CPU. A compatibilidade varia de máquina para máquina.
 
-## 1. Requisitos
+## 1. Antes de instalar
 
-- Windows 10/11 x64 (Intel/AMD); x86 e ARM64 não são alvos desta candidata.
-- [Python oficial 3.12 ou 3.13 para Windows, 64 bits](https://www.python.org/downloads/windows/). Recomendamos 3.12 nos primeiros testes; 3.13 ainda requer validação real no Windows.
-- Internet para instalar as dependências, pasta gravável e espaço para o ambiente virtual e modelo GGUF. Não coloque o projeto em Program Files. Não precisa executar o Dragonic como administrador.
-- Microsoft Visual C++ Redistributable x64 oficial, quando necessário: [Microsoft Learn](https://learn.microsoft.com/pt-br/cpp/windows/latest-supported-vc-redist).
+Use uma máquina de testes Intel ou AMD x64, conexão à internet e uma pasta gravável fora de Arquivos de Programas. Guarde uma cópia de `Config.json`, `Models/` e `backups_chats/` antes de atualizar. Extraia o ZIP inteiro em uma pasta nova e mantenha os arquivos juntos.
 
-O backend primário desta pré-release é CPU. Não assuma suporte Vulkan/CUDA apenas por detectar uma GPU.
+O instalador exige **Python 3.12 x64**. Primeiro, verifica a `.venv` do projeto. Para criar um ambiente novo, procura uma versão compatível pelo launcher do Python, pelo PATH e na pasta padrão do usuário. Esta versão para Windows não aceita Python 3.13.
 
-## 2. Instalação recomendada para teste
+Se faltar o Python, digite **S** para aceitar a instalação ou **N** para interromper. O script baixa o CPython 3.12.10 de python.org, verifica a assinatura da Python Software Foundation e instala na sua conta, sem alterar o PATH nem adicionar o launcher. Você também pode [instalar o Python 3.12 x64 manualmente](https://www.python.org/downloads/release/python-31210/) e tentar de novo. Se a `.venv` estiver incompleta ou incompatível, confira o conteúdo e renomeie apenas essa pasta antes de repetir a instalação.
 
-1. Na página da pré-release, baixe o código-fonte ZIP e extraia tudo em pasta nova.
-2. Abra PowerShell **na pasta que contém Main.py**.
-3. Execute a instalação sem reparo elevado automático:
+Escolha **uma** das opções de instalação, seção 2 ou 3. Ambas instalam o backend CPU. Quando a instalação terminar com sucesso, vá para a seção 4.
+
+## 2. Instalação sem reparo elevado
+
+Abra o PowerShell na pasta extraída que contém `Main.py`. Para pular a oferta de download do Visual C++, execute o comando abaixo. O instalador ainda poderá perguntar se você quer instalar o Python.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion 3.12 -SkipMSVCDownloadOffer -Launch
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion 3.12 -SkipMSVCDownloadOffer
 ```
 
-O script usa um ambiente local `.venv`, wheels fixadas, verifica dependências e inicializa o backend. Se faltar o runtime VC++, consulte o link oficial acima, instale manualmente o x64 e execute o comando novamente. Não baixe DLL avulsa, não desative antivírus e não use um instalador de origem desconhecida.
+O script cria o ambiente local `.venv`, instala versões fixas dos pacotes binários, verifica as dependências e testa a inicialização do backend. Se faltar o runtime VC++, consulte a [página da Microsoft](https://learn.microsoft.com/pt-br/cpp/windows/latest-supported-vc-redist/), instale manualmente o x64 e execute o comando novamente. Não baixe DLL avulsa, não desative antivírus e não use um instalador de origem desconhecida.
 
-## 3. Instalador assistido experimental (opcional)
+## 3. Instalação assistida pelo atalho do Windows
 
 Somente em ambiente de teste: dê duplo clique em `Instalar_Dragonic_Windows.cmd` ou execute:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion 3.12 -InstallMSVCRedist -Launch
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion 3.12 -InstallMSVCRedist
 ```
 
-O script verifica o backend e, quando há indícios coerentes de runtime ausente, oferece download do endereço oficial da Microsoft e solicita confirmação. Autentica a assinatura, o editor Microsoft e a integridade do arquivo; solicita confirmação separada antes da execução elevada, revalida o arquivo e solicita UAC. Leia os avisos; recuse se o editor ou a origem forem inesperados. Em caso de reinício necessário, salve seu trabalho e reinicie manualmente. Não existe reinício automático intencional.
+O script verifica o backend e, quando há indícios coerentes de runtime ausente, oferece download do endereço oficial da Microsoft e solicita confirmação. Autentica a assinatura, o editor Microsoft e a integridade do arquivo; solicita confirmação separada antes da execução elevada, revalida o arquivo e solicita UAC. Leia os avisos; recuse se o editor ou a origem forem inesperados. Em caso de reinício necessário, salve seu trabalho e reinicie manualmente. O instalador não solicita reinício automático.
 
-**Limitação:** a revalidação reduz a janela de substituição do arquivo, mas não elimina a corrida entre a última checagem e a execução por caminho. A instalação elevada, UAC, recuperação real do backend, códigos de saída e cenários adversos ainda precisam de ensaios Windows. Para uso normal, prefira a instalação manual da seção 2. Mesmo o código 0/1638 não certifica instalação ou compatibilidade por si só; é necessário passar no probe posterior.
+**Limitação:** a revalidação reduz a janela de substituição do arquivo, mas não elimina a corrida entre a última checagem e a execução por caminho. A instalação elevada, UAC, recuperação real do backend, códigos de saída e cenários adversos ainda precisam de ensaios Windows. Para instalar o runtime manualmente, siga a seção 2. Mesmo o código 0/1638 não certifica instalação ou compatibilidade por si só; é necessário passar no probe posterior.
 
 ## 4. Carregar e usar um GGUF
 
@@ -55,10 +55,8 @@ O script verifica o backend e, quando há indícios coerentes de runtime ausente
 
 A mensagem de DLL ausente não identifica, por si só, qual dependência falhou. O probe nativo não carrega GGUF. A suíte unitária pode passar mesmo sem o runtime funcional; isso é intencional e não prova inferência. A verificação de formatter real é opt-in (veja Installation.md). Se falhar, envie nome do teste, versão Python/Windows, código de saída e erro, omitindo senhas, caminhos pessoais e conteúdo dos chats.
 
-## 6. Estado da validação
+## 6. O que ainda precisa de testes
 
-- Linux x64, Python 3.12/3.13: 268 testes aprovados, 1 skip (integração nativa opcional) na candidata revisada; também testada com import nativo bloqueado e CP1252.
-- Windows 11 x64 / Python 3.12: 15/15 verificações manuais de caminhos GGUF em versão anterior, após instalação manual do VC++; 33 testes específicos B1-R1 aprovados e 1 skip. Não são validação da instalação elevada atual.
-- V4.1.0-EXP: instalação assistida real, suíte completa Windows, Windows 10 e Python 3.13 Windows **pendentes**. Relate problemas em [Issues](https://github.com/FoxxxMaker/Dragonic-4456-CLI/issues).
+Os [testes anteriores no Windows 11](Windows11-Validation.md) cobriram caminhos de arquivos GGUF após a instalação manual do runtime. Um [diagnóstico posterior](Windows11-Diagnostico-P0.2-B1-R1.md) registrou falha ao carregar a biblioteca nativa. Ainda falta validar a instalação e a inferência desta BETA no Windows 10/11, incluindo o UAC e máquinas antigas.
 
-Não inclua `.venv`, DLLs, logs, GGUF, históricos ou dados pessoais em issues/commits. Esta pré-release é destinada a feedback e teste controlado.
+[Ao relatar um problema](https://github.com/FoxxxMaker/Dragonic-4456-CLI/issues), informe a versão do Windows, CPU, placa-mãe, GPU, versão do driver, backend escolhido e erro exato. Remova caminhos pessoais e mensagens do chat.

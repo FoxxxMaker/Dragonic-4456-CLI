@@ -1,8 +1,8 @@
 {
   "language": "en_US",
   "system_prompt": "System: You are a helpful, polite, and intelligent assistant. Respond naturally in English. Do not repeat phrases unnecessarily. Do not generate random symbols. Be clear and friendly.",
-  "system_prompt_erro_mcp": "Explain the reported error, its cause, and a possible solution. Be brief. Do not invent information or execute tools.",
-  "max_tokens": 1024,
+  "system_prompt_erro_mcp": "Explain the error, its cause, and a solution concisely.",
+  "max_tokens": 80,
   "n_ctx": 2048,
   "historico_max_mensagens": 10,
   "backup_chats_habilitado": true,
