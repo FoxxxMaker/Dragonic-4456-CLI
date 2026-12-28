@@ -2,13 +2,34 @@
 
 import os
 import sys
+import textwrap
 
 from colorama import Fore, Style
+from prompt_toolkit import PromptSession
+from prompt_toolkit.key_binding import KeyBindings
 from i18n import LANGUAGES, LANGUAGE_CHOICES, get_language, tr
 
 
 WIDTH = 76
 _DEFAULT_OUTPUT = print
+_DEFAULT_INPUT = input
+_menu_keys = KeyBindings()
+
+
+@_menu_keys.add("escape", eager=True)
+def _back(event):
+    event.app.exit(result="0")
+
+
+def read_choice(message, input_fn=None):
+    """Esc is the keyboard shortcut for the numbered Back option."""
+    reader = input_fn or input
+    if reader is _DEFAULT_INPUT and sys.stdin.isatty() and sys.stdout.isatty():
+        session = PromptSession(key_bindings=_menu_keys)
+        session.app.ttimeoutlen = 0.08
+        return session.prompt(message).strip()
+    answer = reader(message).strip()
+    return "0" if answer == "\x1b" else answer
 
 
 def clear_screen():
@@ -80,11 +101,11 @@ def show_language_menu(input_fn=input, output=print, clear_fn=clear_screen):
             tr("Current language: {language}").format(language=LANGUAGES[get_language()]),
             "",
             *(f"[{choice}] {LANGUAGES[code]}" for choice, code in LANGUAGE_CHOICES.items()),
-            tr("[0] Back"),
+            tr("[0] Back (Esc)"),
         ],
         output,
     )
-    return input_fn(tr("Select an option: ")).strip()
+    return read_choice(tr("Select an option: "), input_fn)
 
 
 def _status(enabled):
@@ -120,14 +141,32 @@ def show_settings_categories(profile, output=print):
         tr("[4] Model and performance"),
         tr("[5] Instructions and output"),
         tr("[6] Conversation backups"),
-        tr("[7] Chat templates by model"),
+        tr("[7] Chat format by model"),
+        tr("[8] Thinking mode"),
         tr("[B] Run model benchmark"),
-        tr("[0] Back"),
+        tr("[0] Back (Esc)"),
     ], output)
 
 
 def show_setting_group(title, rows, output=print):
-    panel(title, [*rows, "", tr("[0] Back")], output)
+    panel(title, [*rows, "", tr("[0] Back (Esc)")], output)
+
+
+def choose_number(title, options, *details):
+    """Display numbered labels and return the stable key, or None for Back."""
+    choices = {str(i): key for i, key in enumerate(options, 1)}
+    rows = list(details)
+    for number, key in choices.items():
+        rows.extend(textwrap.wrap(f"[{number}] {options[key]}", WIDTH - 4, subsequent_indent="     "))
+    clear_screen()
+    show_setting_group(title, rows)
+    while True:
+        answer = read_choice(tr("Select an option: "))
+        if answer == "0":
+            return None
+        if answer in choices:
+            return choices[answer]
+        print(tr("Invalid option."))
 
 
 def show_backups(summaries, output=print):
@@ -153,7 +192,7 @@ def show_mcp(local_enabled, servers, folder, output=print):
         tr("[3] Add stdio MCP server"),
         tr("[4] Remove integration"),
         tr("[5] Show folder path"),
-        tr("[0] Back"),
+        tr("[0] Back (Esc)"),
     ]
     lines.extend(
         f"- {server['nome']} ({tr('active') if server.get('habilitado', True) else tr('inactive')})"

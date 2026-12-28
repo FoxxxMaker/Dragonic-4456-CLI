@@ -19,7 +19,7 @@ ROOT_FILES = {
     "Template_Manager.py", "Backup_Chat.py", "Benchmark.py", "Model_Loader.py", "Chat.py", "Chat_History.py",
     "Check_Size.py", "Config.json", "Diagnostics.py", "MSVC_Download.py", "MSVC_Assisted.py", "package_project.py", "Interface_CLI.py",
     "LICENSE", "Main.py", "Profiles.py", "MCP_Integrations.py", "MCP_Local.py", "README.md",
-    "install_linux.sh", "install_windows.ps1", "Instalar_Dragonic_Windows.cmd",
+    "install_linux.sh", "run_linux", "install_windows.ps1", "Instalar_Dragonic_Windows.cmd",
     "Abrir_Dragonic_Windows.cmd", "requirements.txt", "Commands.json", "i18n.py"
 }
 DISTRIBUTION_CONFIG = {
@@ -44,6 +44,7 @@ DISTRIBUTION_CONFIG = {
     "seed": -1,
     "n_threads": 0,
     "chat_format": "auto",
+    "disable_thinking": False,
     "template_overrides": {},
     "models_directory": "Models",
     "last_model_path": "",
@@ -94,7 +95,8 @@ def create_package(destination):
         for name in files:
             input_fn = zipfile.ZipInfo(f"Dragonic-4456-CLI/{name}", date_time=(2020, 1, 1, 0, 0, 0))
             input_fn.compress_type = zipfile.ZIP_DEFLATED
-            input_fn.external_attr = 0o100644 << 16
+            input_fn.create_system = 3  # Preserve Unix permissions even when packaging on Windows.
+            input_fn.external_attr = (0o100755 if name == "run_linux" else 0o100644) << 16
             content = (
                 b"" if name.endswith("/.gitkeep") else
                 json.dumps(DISTRIBUTION_CONFIG, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"

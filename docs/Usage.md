@@ -2,10 +2,11 @@
 
 [Português (Brasil)](pt-BR.md#uso)
 
-1. Put an instruction-tuned `.gguf` file in `Models/` and start `.venv/bin/python Main.py` from the project root.
+1. Put an instruction-tuned `.gguf` file in `Models/` and run `./run_linux` on Linux or open `Abrir_Dragonic_Windows.cmd` on Windows.
 2. Press Enter after the startup screen and select **1**. Choose a model from the list. If a resource warning is shown, cancel unless you are confident that the model fits.
 3. Type a single-line message and press Enter. Use **Tab** or type `/` to discover commands. Multiline input editing is not implemented in this Beta; model output can have multiple lines.
-4. Exit the chat with `/exit`. Use main menu option **3** to view or resume backups and option **5** to shut down.
+4. Press **Esc** during generation to discard the current turn and keep chatting. Dragonic checks for cancellation before each token. In numbered submenus, **Esc** or **0** goes back.
+5. Exit the chat with `/exit`. Use main menu option **3** to view or resume backups and option **5** to shut down.
 
 ## Main menu
 
@@ -24,7 +25,7 @@
 |---|---|
 | `/template`, `/template info` | Show the active format or its details and sources |
 | `/templates` | List built-in and personal IDs |
-| `/template set qwen3` | Select an ID for this model |
+| `/template set 1`, `/template set qwen3` | Choose by number from `/templates` or by ID for this model |
 | `/template auto`, `/template text` | Restore detection or use legacy text |
 | `/mcp` | List available local MCP-style tools |
 | `/current_time` | Read the machine's local date and time directly |

@@ -27,22 +27,22 @@ Instale Python 3.12 ou 3.13 com `venv` e pip, mantenha acesso à internet durant
 ```bash
 git clone --branch v4.1.0-WindowsExperimental https://github.com/FoxxxMaker/Dragonic-4456-CLI.git
 cd Dragonic-4456-CLI
-bash install_linux.sh
+./run_linux
 ```
 
-O instalador prioriza Python 3.13, depois 3.12. Para escolher explicitamente, use `PYTHON=python3.12 bash install_linux.sh` ou `PYTHON=python3.13 bash install_linux.sh`. Ele cria `.venv`, instala wheels binários fixados, verifica dependências e inicializa o backend nativo; não faz compilação C++ local. Se não houver wheel compatível, falha explicitamente.
+Na primeira abertura, o `run_linux` cria a `.venv` e instala as dependências para CPU. Depois, ele usa o mesmo ambiente automaticamente. Se o ZIP perder a permissão de execução, use `bash run_linux`. De outra pasta, basta executar o caminho completo do arquivo.
 
-Baixe de uma fonte confiável um modelo GGUF de chat/instruções (comece por um modelo pequeno quantizado, por exemplo Q4_K_M). Confira a licença dele e coloque o arquivo em `Models/`. Nenhum modelo é incluído no pacote. Inicie:
+O instalador prioriza Python 3.13, depois 3.12. Para escolher a versão, use `PYTHON=python3.12 ./run_linux` na primeira abertura. Para usar GPU, execute `bash install_linux.sh --backend vulkan` ou `PYTHON=python3.12 bash install_linux.sh --backend cuda` antes de abrir o Dragonic.
 
-```bash
-.venv/bin/python Main.py
-```
+Baixe de uma fonte confiável um modelo GGUF de chat/instruções (comece por um modelo pequeno quantizado, por exemplo Q4_K_M). Confira a licença dele e coloque o arquivo em `Models/`. Nenhum modelo é incluído no pacote.
 
 Como ponto de partida, 8 GiB de RAM ou mais pode ser útil para modelos pequenos, mas não é um mínimo universal. A estimativa mostrada antes do carregamento não garante memória suficiente. Se houver aviso, cancele ou use um modelo/contexto menor. Não tente provocar falta de memória deliberadamente.
 
 ## Uso
 
 Pressione Enter após a tela inicial e selecione 1 para carregar um modelo. Digite mensagens de uma única linha; digite `/` ou Tab para descobrir comandos. A entrada multilinha ainda não existe.
+
+Durante a geração, pressione **Esc** para cancelar a resposta e continuar no mesmo chat. O Dragonic verifica a tecla antes de cada token. A pergunta cancelada e a resposta parcial ficam fora do histórico e do backup. Na escolha de modelo e nos demais submenus numerados, use **Esc** ou **0** para voltar.
 
 | Menu | Opção |
 |---|---|
@@ -82,13 +82,21 @@ Sugestão inicial: contexto 2048, saída 256, temperatura 0,2, histórico de 10 
 
 ## Modelos e templates
 
-Escolha em **Configurações → 7** ou no chat. Use `/molde` para ver o atual, `/moldes` para listar, `/molde info` para ver detalhes, `/molde definir qwen3` para escolher, `/molde texto` para usar texto simples e `/molde auto` para restaurar a detecção. A troca vale no próximo turno sem recarregar os pesos. O caminho do GGUF identifica a preferência em `template_overrides`. Os perfis a preservam.
+Em **Configurações → 7**, escolha o modelo pelo número. Use **1** para detectar o template, **2** para escolher um template pela lista numerada ou **3** para texto simples. **0** volta. Em **Modelo e desempenho → 3**, automático e texto simples definem o padrão. A escolha manual vale só para o modelo selecionado.
+
+No chat, use `/molde` para ver o atual, `/moldes` para listar, `/molde info` para ver detalhes, `/molde definir 1` ou `/molde definir qwen3` para escolher pelo número ou ID, `/molde texto` para usar texto simples e `/molde auto` para restaurar a detecção. A troca vale no próximo turno sem recarregar os pesos. O caminho do GGUF identifica a preferência em `template_overrides`. Os perfis a preservam.
 
 A escolha por modelo tem prioridade sobre o padrão `chat_format`. Em `auto`, o Dragonic procura o template embutido, depois `Templates/Custom/exemplo.jinja` e `Templates/exemplo.jinja` para `exemplo.gguf`. Esses arquivos aparecem como `custom:exemplo` e `local:exemplo`. Por fim, cruza metadados e nome do arquivo com o catálogo. Sem identificação segura, avisa e usa texto.
 
-Use Jinja UTF-8 confiável de até 128 KiB. A sandbox não limita todo o consumo de CPU e RAM. Se a troca falhar, a preferência anterior permanece. Se a carga falhar, revise o template e restaure a seleção nas configurações. O backend pode rejeitar o GGUF antes de entregar os metadados. Contagem e inferência usam o mesmo formatador. A biblioteca usa MCP por texto. Templates pessoais e embutidos mantêm o fluxo de ferramentas anterior.
+Use Jinja UTF-8 confiável de até 128 KiB. A sandbox não limita todo o consumo de CPU e RAM. Se detectar um template incompatível na escolha, no carregamento ou durante a conversa, o Dragonic avisa e salva `auto` só para aquele modelo. Ele pula os templates que falharam e usa texto simples se nenhum funcionar. Digitar um ID inválido ou indicar um arquivo inseguro mantém a preferência anterior. O backend pode rejeitar o GGUF antes de entregar os metadados. Contagem e inferência usam o mesmo formatador. A biblioteca usa MCP por texto. Templates pessoais e embutidos mantêm o fluxo de ferramentas anterior.
 
 Consulte [variantes e limites](../Templates/README.md) e [licenças](../Templates/LICENSES.txt). Para adicionar um formato autorizado, coloque `chat_template.jinja` na pasta da família e versão. No [catálogo](../Templates/registry.json), registre ID, arquitetura, repositórios do Hugging Face com revisões, arquivo original, licença e SHA-256 do texto UTF-8 com quebras LF. Reutilize arquivos idênticos, preserve os avisos e teste com `DRAGONIC_TEST_NATIVE_FORMATTER=1 python -m unittest discover -s tests` no Linux. O ZIP confere os hashes e exclui templates pessoais.
+
+### Modo de raciocínio (thinking)
+
+Em **Configurações → 8**, escolha **1** para manter o padrão do template ou **2** para desativar o raciocínio nos modelos compatíveis. A preferência vale para todos os modelos. Consulte `/molde info` para conferir o formato em uso. O Dragonic aplica `enable_thinking=false` antes de gerar e contar os tokens. O texto da resposta fica intacto.
+
+Na biblioteca, Qwen 3, Qwen 3.5, SmolLM3 e Gemma 4 aceitam a opção. Gemma 4 e Qwen 3.5 de 0.8B e 2B já vêm com o raciocínio desligado. O template do GGUF pode ter outro padrão. No SmolLM3, um `/think` explícito na instrução de sistema tem prioridade. O DeepSeek R1 Distill usa raciocínio sem esse controle. Texto simples e formatos incompatíveis mantêm o comportamento original.
 
 ## Backups, privacidade e diagnóstico
 

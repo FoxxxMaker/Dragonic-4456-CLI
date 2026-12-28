@@ -12,11 +12,19 @@ ROOT = Path(__file__).resolve().parent / "Templates"
 MAX_BYTES = 128 * 1024
 
 
+class IncompatibleTemplate(ValueError):
+    """A template mismatch, distinct from tokenization or context errors."""
+
+
 class Selection(NamedTuple):
     key: str
     source: str
     choice: str
     entry: dict | None = None
+
+
+def fallback_notice(key):
+    return tr("Template {key} is incompatible or unavailable. Trying automatic selection.").format(key=key)
 
 
 def current(model):
@@ -71,6 +79,9 @@ def catalog(root=ROOT):
     for key, item in data.items():
         if not isinstance(item, dict) or not re.fullmatch(r"[a-z0-9.-]+", key) or key in ("text", "auto"):
             raise ValueError(invalid)
+        name = item.get("name", key)
+        if not isinstance(name, str) or not name.strip() or not name.isprintable():
+            raise ValueError(invalid)
         path, sources = item.get("path"), item.get("sources")
         if (not isinstance(path, str) or not re.fullmatch(r"[\w.-][\w. /-]*/chat_template\.jinja", path)
                 or any(p in ("", ".", "..") for p in path.split("/")) or path.lower().startswith("custom/")):
@@ -114,7 +125,7 @@ def _variants(item):
 
 
 def available(root=ROOT):
-    items = {key: ", ".join(_variants(row)) for key, row in catalog(root).items()}
+    items = {key: row.get("name") or ", ".join(_variants(row)) for key, row in catalog(root).items()}
     return {**items, **custom(root)}
 
 
@@ -164,20 +175,27 @@ def embedded_template(model):
     return None
 
 
-def select(model, path, choice="auto", root=ROOT):
+def select(model, path, choice="auto", root=ROOT, *, skip=(), warn=None):
     """Resolve one template without silently falling through a bad match."""
     plain = Selection("text", tr("Plain text"), choice), None
     if choice == "text":
         return plain
     if choice == "auto":
-        text = embedded_template(model)
-        if text:
-            return Selection("GGUF", tr("Embedded"), choice), text
         stem = Path(path).stem
-        for prefix, folder in (("custom:", "Custom/"), ("local:", "")):
-            name = folder + stem + ".jinja"
-            if _safe(root, name).exists():
-                return Selection(prefix + stem, tr("Custom"), choice), _read(root, name)
+        sources = [("GGUF", None), ("custom:" + stem, f"Custom/{stem}.jinja"), ("local:" + stem, stem + ".jinja")]
+        for key, name in sources:
+            if key in skip:
+                continue
+            try:
+                if name and not _safe(root, name).exists():
+                    continue
+                text = _read(root, name) if name else embedded_template(model)
+                if text:
+                    return Selection(key, tr("Custom") if name else tr("Embedded"), choice), text
+            except (OSError, ValueError):
+                if not warn:
+                    raise
+                warn(key)
     elif choice.startswith(("custom:", "local:")):
         name = custom(root).get(choice)
         if name:
@@ -187,9 +205,17 @@ def select(model, path, choice="auto", root=ROOT):
     if choice == "auto" and not (root / "registry.json").exists():
         return plain
     entries = catalog(root)
-    key = identify(metadata, path, entries) if choice == "auto" else choice
-    if key is None:
+    detected = identify(metadata, path, entries)
+    key = detected if choice == "auto" else choice
+    if key is None or key in skip:
         return plain
     if key not in entries:
         raise ValueError(tr("Unknown template. Use /templates."))
-    return Selection(key, tr("Built-in"), choice, entries[key]), builtin(root, entries[key])
+    item = entries[key]
+    if choice != "auto":
+        arch = metadata.get("general.architecture")
+        # Several official variants share the same Jinja file.
+        if ((isinstance(arch, str) and arch and arch.lower() not in item["architectures"])
+                or (detected and entries[detected]["path"] != item["path"])):
+            raise IncompatibleTemplate(tr("The template does not match this model."))
+    return Selection(key, tr("Built-in"), choice, item), builtin(root, item)

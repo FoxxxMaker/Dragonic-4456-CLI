@@ -70,4 +70,4 @@ echo "Installing dependencies with the $BACKEND backend (no local compilation) .
 "$VPY" -c 'import sys; from llama_cpp import Llama, llama_backend_init, llama_backend_free, llama_supports_gpu_offload; import colorama, prompt_toolkit; llama_backend_init(); gpu = llama_supports_gpu_offload(); llama_backend_free(); print("llama-cpp-python backend initialized; GPU offload:", gpu); sys.exit(0 if sys.argv[1] == "CPU" or gpu else 1)' "$BACKEND" || {
   echo "Could not load the native backend. Check system libraries and GPU drivers." >&2; exit 1;
 }
-echo "Installation complete. Start with: $VPY $ROOT/Main.py"
+printf 'Installation complete. Start with: bash %q\n' "$ROOT/run_linux"

@@ -27,8 +27,8 @@
   "/molde auto": "Select a template automatically",
   "/template info": "Show template details",
   "/molde info": "Show template details",
-  "/template set": "Select a chat template by ID",
-  "/molde definir": "Select a chat template by ID",
+  "/template set": "Select a chat template by number or ID",
+  "/molde definir": "Select a chat template by number or ID",
   "/template text": "Use plain text prompts",
   "/molde texto": "Use plain text prompts"
 }

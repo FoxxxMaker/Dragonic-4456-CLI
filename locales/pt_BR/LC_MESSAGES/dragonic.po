@@ -51,8 +51,8 @@ msgstr "Calcular expressão matemática (alias antigo)"
 msgid "Chat interrupted. Saving the current conversation..."
 msgstr "Chat interrompido. Salvando a conversa atual..."
 
-msgid "Choose a chat (0 to return): "
-msgstr "Escolha um chat (0 para voltar): "
+msgid "Choose a chat (0 or Esc to return): "
+msgstr "Escolha um chat (0 ou Esc para voltar): "
 
 #, python-brace-format
 msgid "Choose a number between 1 and {count}."
@@ -360,15 +360,15 @@ msgstr "Você"
 msgid "You: "
 msgstr "Você: "
 
-msgid "[0] Back"
-msgstr "[0] Voltar"
+msgid "[0] Back (Esc)"
+msgstr "[0] Voltar (Esc)"
 
 #, python-brace-format
 msgid "[10] GPU layers (Vulkan/CUDA): {value} (0 = CPU, -1 = all)"
 msgstr "[10] Camadas na GPU (Vulkan/CUDA): {value} (0 = CPU, -1 = todas)"
 
-msgid "[1] Resume this chat  [0] Back: "
-msgstr "[1] Continuar este chat  [0] Voltar: "
+msgid "[1] Resume this chat  [0] Back (Esc): "
+msgstr "[1] Continuar este chat  [0] Voltar (Esc): "
 
 msgid "[1] Start local chat"
 msgstr "[1] Inicializar chat local"
@@ -620,8 +620,8 @@ msgstr "Camadas na GPU (-1 = todas)"
 msgid "CPU threads (0 = automatic)"
 msgstr "Threads da CPU (0 = automático)"
 
-msgid "Chat format (auto/text)"
-msgstr "Formato do chat (auto/text)"
+msgid "Default chat format"
+msgstr "Formato padrão do chat"
 
 msgid "Instructions and output"
 msgstr "Instruções e saída"
@@ -653,8 +653,8 @@ msgstr "Foram solicitadas camadas na GPU, mas esta versão do llama-cpp-python o
 msgid "Chat format (auto = GGUF template, text = plain prompt): "
 msgstr "Formato do chat (auto = template GGUF, text = prompt simples): "
 
-msgid "Choose auto or text."
-msgstr "Escolha auto ou text."
+msgid "Chat format"
+msgstr "Formato do chat"
 
 msgid "Press ENTER to reload the last model: {name}"
 msgstr "Pressione ENTER para recarregar o último modelo: {name}"
@@ -674,8 +674,8 @@ msgstr "Automático"
 msgid "Manual"
 msgstr "Manual"
 
-msgid "Templates: /template set <id> | /template auto | /template info | /template text"
-msgstr "Templates: /molde definir <id> | /molde auto | /molde info | /molde texto"
+msgid "Use /template set <number or ID> | /template auto | /template info | /template text"
+msgstr "Use /molde definir <número ou ID> | /molde auto | /molde info | /molde texto"
 
 msgid "No unique match. Using text. Choose a template with /template set <id>."
 msgstr "Sem identificação segura. Usando texto. Escolha com /molde definir <id>."
@@ -704,17 +704,17 @@ msgstr "Informações do modelo"
 msgid "/templates lists options. Use /template info for details."
 msgstr "Use /moldes para listar as opções e /molde info para ver detalhes."
 
-msgid "Template preference saved."
-msgstr "Preferência de template salva."
+msgid "Saved for {model}: {format}"
+msgstr "Formato salvo para {model}: {format}"
 
-msgid "Default format (auto = detect, text = plain prompt): "
-msgstr "Formato padrão (auto = detectar, text = texto simples): "
+msgid "Defaults apply to models without a saved preference."
+msgstr "O padrão vale para modelos sem preferência salva."
 
 msgid "Current preference: {choice}"
 msgstr "Preferência atual: {choice}"
 
-msgid "Template ID, auto or text (ENTER to cancel): "
-msgstr "ID do template, auto ou text (ENTER para cancelar): "
+msgid "Choose a template"
+msgstr "Escolha um template"
 
 msgid "Invalid template catalog."
 msgstr "Catálogo de templates inválido."
@@ -743,8 +743,8 @@ msgstr "Arquivo de template ausente ou grande demais: {name}"
 msgid "Embedded"
 msgstr "Embutido"
 
-msgid "[7] Chat templates by model"
-msgstr "[7] Templates de chat por modelo"
+msgid "[7] Chat format by model"
+msgstr "[7] Formato do chat por modelo"
 
 msgid "Template omitted the system or user message."
 msgstr "O template omitiu a mensagem do sistema ou do usuário."
@@ -764,5 +764,59 @@ msgstr "Listar templates e comandos do chat"
 msgid "Use plain text prompts"
 msgstr "Usar prompts de texto simples"
 
-msgid "Select a chat template by ID"
-msgstr "Selecionar um template de chat pelo ID"
+msgid "Select a chat template by number or ID"
+msgstr "Selecionar um template de chat por número ou ID"
+
+msgid "Choose a model"
+msgstr "Escolha um modelo"
+
+msgid "Only this model's chat format will change."
+msgstr "A mudança vale só para o modelo escolhido."
+
+msgid "Automatic - detect the template"
+msgstr "Automático - detectar o template"
+
+msgid "Manual - choose a template"
+msgstr "Manual - escolher um template"
+
+msgid "Manual - choose a model and template"
+msgstr "Manual - escolher um modelo e um template"
+
+msgid "Plain text - no template"
+msgstr "Texto simples - sem template"
+
+msgid "[8] Thinking mode"
+msgstr "[8] Modo de raciocínio (thinking)"
+
+msgid "Thinking mode"
+msgstr "Modo de raciocínio (thinking)"
+
+msgid "Use the template default"
+msgstr "Usar o padrão do template"
+
+msgid "Disable when supported"
+msgstr "Desativar quando compatível"
+
+msgid "Applies to all chat templates that support this setting."
+msgstr "Vale para todos os templates de chat compatíveis."
+
+msgid "Thinking: disabled via template"
+msgstr "Raciocínio desativado pelo template"
+
+msgid "Thinking: no switch in this format"
+msgstr "Este formato não oferece controle de raciocínio."
+
+msgid "Thinking: template default"
+msgstr "Raciocínio conforme o padrão do template"
+
+msgid "Template {key} is incompatible or unavailable. Trying automatic selection."
+msgstr "Template {key} incompatível ou indisponível. Tentando a seleção automática."
+
+msgid "The template does not match this model."
+msgstr "O template não corresponde a este modelo."
+
+msgid "Press Esc during generation to cancel the response."
+msgstr "Pressione Esc durante a geração para cancelar a resposta."
+
+msgid "Response cancelled."
+msgstr "Resposta cancelada."

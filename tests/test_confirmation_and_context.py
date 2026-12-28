@@ -14,6 +14,31 @@ from test_technical_review import ChatModel
 
 
 class ConfirmationTests(unittest.TestCase):
+    def test_escape_during_sampling_discards_only_current_turn(self):
+        class Backend:
+            def sample(self):
+                return "ok"
+
+            def __call__(self, **kwargs):
+                return {"choices": [{"text": self.sample()}]}
+
+        with patch.dict("sys.modules", llama_cpp=SimpleNamespace(Llama=Backend)):
+            model = MODEL_LOADER._new_llama()
+        output = []
+        with patch("prompt_toolkit.PromptSession") as session, patch("sys.stdin.isatty", return_value=True), \
+             patch.object(Chat, "config", dict(Chat.DEFAULT_CONFIG, mcp_local_habilitado=False)), \
+             patch.object(Chat.BACKUP, "save_backup", return_value=None) as save:
+            session.return_value.prompt.side_effect = ["discard", "keep", "/exit"]
+            keyboard = session.return_value.app.input
+            keyboard.read_keys.return_value = []
+            keyboard.flush_keys.side_effect = [[SimpleNamespace(key=Chat.Keys.Escape)], []]
+            Chat.chat(model, output=output.append)
+        self.assertIn("Response cancelled.", output)
+        self.assertIn("Model: ok", output)
+        self.assertEqual([m["conteudo"] for m in save.call_args.args[0]], ["keep", "ok"])
+        self.assertIsNone(model.check_cancel)
+        self.assertEqual(keyboard.raw_mode.return_value.__exit__.call_count, 2)
+
     def test_negative_default_and_invalid_confirmation_do_not_initialize(self):
         for response in ('', 'n', 'sim?', 'qualquer'):
             with self.subTest(response=response), \

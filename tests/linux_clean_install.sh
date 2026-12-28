@@ -16,13 +16,16 @@ trap 'rm -rf -- "$WORK"' EXIT
 "$PYTHON" -m zipfile -e "$WORK/dragonic.zip" "$WORK/extracted"
 cd "$WORK/extracted/Dragonic-4456-CLI"
 [[ ! -e .venv ]] || { echo "Distribution included an unexpected virtual environment" >&2; exit 1; }
-PYTHON="$PYTHON" bash install_linux.sh --backend cpu
+printf '\n5\n' | PYTHON="$PYTHON" TERM=dumb bash run_linux | tee "$WORK/first-run.txt"
+grep -F 'Dragonic shut down.' "$WORK/first-run.txt"
 VPY="$PWD/.venv/bin/python"
 "$VPY" -m pip check
 "$VPY" -m compileall -q . -x '/\.venv/'
 "$VPY" -m unittest discover -s tests -v
 "$VPY" Diagnostics.py --output "$WORK/diagnostics.json"
-# Start the real CLI, navigate its English menu and exit. No GGUF is required.
-printf '\n5\n' | TERM=dumb "$VPY" Main.py > "$WORK/menu.txt"
+# Start from another directory and fail if the launcher reruns the installer.
+launcher="$PWD/run_linux"
+cd "$WORK"
+printf '\n5\n' | PYTHON=/bin/false TERM=dumb bash "$launcher" > "$WORK/menu.txt"
 grep -F 'Dragonic shut down.' "$WORK/menu.txt"
 echo "Clean Linux CPU installation, tests, diagnostics and menu smoke test passed."

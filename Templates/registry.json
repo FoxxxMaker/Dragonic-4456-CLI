@@ -1,5 +1,6 @@
 {
   "qwen2.5": {
+    "name": "Qwen 2.5 Instruct (1.5B, 7B)",
     "path": "Qwen/2.5/chat_template.jinja",
     "architectures": ["qwen2"],
     "sources": {
@@ -11,6 +12,7 @@
     "sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f"
   },
   "qwen2.5-coder": {
+    "name": "Qwen 2.5 Coder Instruct (0.5B, 1.5B, 3B, 7B)",
     "aliases": ["Qwen2.5-Coder-3B-Instruct"],
     "path": "Qwen/2.5/chat_template.jinja",
     "architectures": ["qwen2"],
@@ -24,6 +26,7 @@
     "sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f"
   },
   "qwen3": {
+    "name": "Qwen 3 (0.6B, 1.7B, 4B, 8B, 14B, 32B)",
     "path": "Qwen/3/chat_template.jinja",
     "architectures": ["qwen3"],
     "sources": {
@@ -39,6 +42,7 @@
     "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
   },
   "qwen3-coder": {
+    "name": "Qwen 3 Coder 30B A3B Instruct",
     "path": "Qwen/3/Coder/chat_template.jinja",
     "architectures": ["qwen3moe"],
     "sources": {
@@ -49,6 +53,7 @@
     "sha256": "5a38bfa05833266240066aedc497decc9b00cc0d3e3b8cceea98cf530196ab06"
   },
   "qwen3-coder-next": {
+    "name": "Qwen 3 Coder Next",
     "path": "Qwen/3/Coder/Next/chat_template.jinja",
     "architectures": ["qwen3next"],
     "sources": {
@@ -59,6 +64,7 @@
     "sha256": "c79a833039a43602150cce0902403d6e376c50930c1b2a139b2964e1f0c322a0"
   },
   "qwen3.5": {
+    "name": "Qwen 3.5 (4B, 9B, 27B)",
     "path": "Qwen/3.5/chat_template.jinja",
     "architectures": ["qwen35"],
     "sources": {
@@ -71,6 +77,7 @@
     "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
   },
   "qwen3.5-small": {
+    "name": "Qwen 3.5 (0.8B, 2B)",
     "path": "Qwen/3.5/0.8B-2B/chat_template.jinja",
     "architectures": ["qwen35"],
     "sources": {
@@ -82,6 +89,7 @@
     "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
   },
   "gemma4": {
+    "name": "Gemma 4 IT (E2B, E4B)",
     "stop": ["<turn|>"],
     "path": "Gemma/4/chat_template.jinja",
     "architectures": ["gemma4"],
@@ -94,6 +102,7 @@
     "sha256": "0a2c8073c878ab1da004bee933a998606537bbb62016310352c7285c3f01c5b5"
   },
   "phi3": {
+    "name": "Phi 3 Mini Instruct (4K, 128K)",
     "stop": ["<|end|>", "<|assistant|>"],
     "path": "Phi/3/chat_template.jinja",
     "architectures": ["phi3"],
@@ -106,6 +115,7 @@
     "sha256": "dcaee66df77bfbb789ec541fe713218da30225a526f1db97138fc39ee6dc56aa"
   },
   "phi3.5": {
+    "name": "Phi 3.5 Mini Instruct",
     "stop": ["<|end|>", "<|assistant|>"],
     "path": "Phi/3.5/chat_template.jinja",
     "architectures": ["phi3"],
@@ -117,6 +127,7 @@
     "sha256": "78d976a442bcde2f0be15aafbb8e3050e1104f86732266f68403251b89982a90"
   },
   "phi4": {
+    "name": "Phi 4",
     "path": "Phi/4/chat_template.jinja",
     "architectures": ["phi3"],
     "sources": {
@@ -127,6 +138,7 @@
     "sha256": "fe4120415a3858b873955c92ce3a103a95bc97c2cb00b72e62659aaf0f891ee5"
   },
   "phi4-mini": {
+    "name": "Phi 4 Mini Instruct",
     "stop": ["<|end|>"],
     "path": "Phi/4 Mini/chat_template.jinja",
     "architectures": ["phi3"],
@@ -138,6 +150,7 @@
     "sha256": "febf589225c9728ab791f52e8897d7607a823d45368f0a4c92fa68997b40cce9"
   },
   "mistral-v0.2": {
+    "name": "Mistral 7B Instruct v0.2",
     "path": "Mistral/Instruct/7B/v0.2/chat_template.jinja",
     "architectures": ["llama"],
     "sources": {
@@ -148,6 +161,7 @@
     "sha256": "51f3f1e6ff53e0063ec18036401512c5f72ae2af2f443a166d558001db3057cc"
   },
   "mistral-v0.3": {
+    "name": "Mistral 7B Instruct v0.3",
     "path": "Mistral/Instruct/7B/v0.3/chat_template.jinja",
     "architectures": ["llama"],
     "sources": {
@@ -158,6 +172,7 @@
     "sha256": "e16746b40344d6c5b5265988e0328a0bf7277be86f1c335156eae07e29c82826"
   },
   "mistral-nemo": {
+    "name": "Mistral NeMo Instruct 2407",
     "path": "Mistral/Nemo/chat_template.jinja",
     "architectures": ["llama"],
     "sources": {
@@ -168,6 +183,7 @@
     "sha256": "e4676cb56dffea7782fd3e2b577cfaf1e123537e6ef49b3ec7caa6c095c62272"
   },
   "r1-distill-qwen": {
+    "name": "DeepSeek R1 Distill Qwen (1.5B, 7B)",
     "path": "DeepSeek/R1/Distill/chat_template.jinja",
     "architectures": ["qwen2"],
     "sources": {
@@ -179,6 +195,7 @@
     "sha256": "56a1447ad31926fdc21fb07e56e5642bd9c850c4f52d8c8af7bbe5f079a84f5f"
   },
   "r1-distill-llama": {
+    "name": "DeepSeek R1 Distill Llama 8B",
     "path": "DeepSeek/R1/Distill/chat_template.jinja",
     "architectures": ["llama"],
     "sources": {
@@ -189,6 +206,7 @@
     "sha256": "56a1447ad31926fdc21fb07e56e5642bd9c850c4f52d8c8af7bbe5f079a84f5f"
   },
   "smollm2": {
+    "name": "SmolLM 2 Instruct (135M, 360M, 1.7B)",
     "path": "SmolLM/2/chat_template.jinja",
     "architectures": ["llama"],
     "sources": {
@@ -201,6 +219,7 @@
     "sha256": "872be49dbb638044ad01b60388f48d469ff2980e5f0dccdc22ec907db54d0788"
   },
   "smollm3": {
+    "name": "SmolLM 3 3B",
     "path": "SmolLM/3/chat_template.jinja",
     "architectures": ["smollm3"],
     "sources": {
@@ -211,6 +230,7 @@
     "sha256": "a67c8ce5792ac7cabbdd2c00d55bcea8e5f634408502ac27473e5a02366cab39"
   },
   "tinyllama": {
+    "name": "TinyLlama 1.1B Chat v1.0",
     "path": "TinyLlama/1.1B/Chat/chat_template.jinja",
     "architectures": ["llama"],
     "sources": {
@@ -221,6 +241,7 @@
     "sha256": "66291cf0045c2425a3a667cf3cbb7af2b11f09e025c02f97245323ab79119362"
   },
   "yi1.5": {
+    "name": "Yi 1.5 Chat (6B, 9B)",
     "path": "Yi/1.5/Chat/chat_template.jinja",
     "architectures": ["llama"],
     "sources": {

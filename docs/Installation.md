@@ -14,8 +14,10 @@
 Clone the repository or extract the release ZIP. From the directory containing `Main.py`, run:
 
 ```bash
-bash install_linux.sh
+./run_linux
 ```
+
+If the ZIP extractor drops executable permissions, use `bash run_linux`. The launcher runs the CPU installer when `.venv/bin/python` is missing. To use Vulkan or CUDA, run `bash install_linux.sh --backend vulkan` or `PYTHON=python3.12 bash install_linux.sh --backend cuda` before the first launch.
 
 The installer tries `python3.13`, `python3.12`, then an eligible `python3`. To select an interpreter explicitly:
 
@@ -27,11 +29,7 @@ PYTHON=python3.13 bash install_linux.sh
 
 It creates `.venv`, updates pip and installs pinned dependencies using `--only-binary=:all:` and the llama-cpp-python CPU wheel index. It checks `pip check`, imports the dependencies, and initializes the native backend. No local C++ build is attempted. If the required binary wheel is unavailable, installation fails rather than silently compiling.
 
-Place one GGUF file in `Models/`, then start:
-
-```bash
-.venv/bin/python Main.py
-```
+Place a GGUF file in `Models/`. You can start Dragonic from any directory using the path to `run_linux`. It uses the project's virtual environment automatically.
 
 ## Linux clean-install verification
 

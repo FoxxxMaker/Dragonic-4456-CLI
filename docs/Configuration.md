@@ -56,6 +56,7 @@ instructions for subsequent replies; it does not replace previous messages.
 | `n_gpu_layers` | GPU offload layer count; `0` for CPU, `-1` for all |
 | `n_threads` | CPU inference threads; `0` lets backend decide |
 | `chat_format` | Default for models without an override. `auto` detects the format and `text` uses plain prompts |
+| `disable_thinking` | `false` keeps the template default. `true` requests `enable_thinking=false` for compatible chat templates. |
 | `template_overrides` | Per-model ID, `auto` or `text`, keyed by a digest of the resolved path |
 | `models_directory` | Model folder; relative to project root or an absolute path |
 | `last_model_path` | Last successfully loaded GGUF; set automatically, ENTER reloads if still listed |
@@ -76,6 +77,12 @@ settings. After editing them, load the model again to apply changes. The
 `text` chat format is a fallback, not a named template override. Prefer
 `auto` for instruct-tuned GGUF models with supported templates. No profile
 guarantees higher-quality answers or a particular level of RAM/VRAM usage.
+
+## Thinking mode
+
+Under **System settings → 8**, choose **1** for the template default or **2** to disable thinking where supported. This preference applies to all models. Check `/template info` after loading or switching templates. The setting changes the prompt before generation, including token counting and MCP follow-ups. It does not filter generated text.
+
+The bundled Qwen 3, Qwen 3.5, SmolLM3 and Gemma 4 templates support the switch. Gemma 4 and Qwen 3.5 0.8B/2B already default to off. Embedded GGUF templates can differ. An explicit `/think` in the SmolLM3 system prompt takes precedence. DeepSeek R1 Distill uses thinking without this switch. Plain text and unsupported templates stay unchanged.
 
 ## Interface language
 

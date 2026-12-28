@@ -148,6 +148,8 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual(first.read_bytes(), second.read_bytes())
             with zipfile.ZipFile(first) as package:
                 names = package.namelist()
+                launcher = package.getinfo("Dragonic-4456-CLI/run_linux")
+                self.assertTrue((launcher.external_attr >> 16) & 0o100)
             self.assertIn("Dragonic-4456-CLI/install_linux.sh", names)
             self.assertIn("Dragonic-4456-CLI/install_windows.ps1", names)
             self.assertIn("Dragonic-4456-CLI/tests/test_beta_readiness.py", names)

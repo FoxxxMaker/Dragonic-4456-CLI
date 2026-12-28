@@ -1,9 +1,10 @@
 from i18n import tr
 import subprocess
+from functools import partial
 from pathlib import Path
 
 from Check_Size import check_resources
-from Template_Manager import ROOT as TEMPLATES, embedded_template, select
+from Template_Manager import ROOT as TEMPLATES, IncompatibleTemplate, Selection, embedded_template, fallback_notice, select
 
 
 def detect_nvidia(run=subprocess.run):
@@ -40,7 +41,17 @@ def _new_formatter(**options):
 def _new_llama(**options):
     """Initialize the real backend only after the resource checks/consent."""
     from llama_cpp import Llama
-    return Llama(**options)
+
+    class InterruptibleLlama(Llama):
+        check_cancel = None
+
+        def sample(self, *args, **kwargs):
+            # Text, chat templates and tool calls all sample one token at a time.
+            if self.check_cancel:
+                self.check_cancel()
+            return super().sample(*args, **kwargs)
+
+    return InterruptibleLlama(**options)
 
 
 def create_formatter(model, template):
@@ -53,34 +64,87 @@ def create_formatter(model, template):
                           eos_token=token("token_eos"), stop_token_ids=[getattr(model, "token_eos", lambda: -1)()])
 
 
-def configure_template(model, path, choice="auto", *, save=None, probe=False):
-    """Compile before committing a preference or touching the live handler."""
-    selection, template = select(model, path, choice, TEMPLATES)
-    formatter = handler = None
-    if template:
+def _supports_thinking(formatter, messages):
+    """Check actual rendering, even for GGUFs with different defaults."""
+    from jinja2 import TemplateError
+
+    try:
+        off = formatter(messages=messages, enable_thinking=False).prompt
+        return off != formatter(messages=messages, enable_thinking=True).prompt
+    except (TemplateError, ValueError, TypeError):
+        # Some templates reject explicit flags. The normal probe still validates the default.
+        return False
+
+
+def _prepare(model, template, probe, disable_thinking):
+    if not template:
+        return None, None, False
+    from jinja2 import UndefinedError
+
+    # llama-cpp-python uses ImmutableSandboxedEnvironment and owns BOS/EOS.
+    formatter = create_formatter(model, template)
+    handler = formatter.to_chat_handler()
+    messages = [{"role": "system", "content": "DragonicSystem"},
+                {"role": "user", "content": "DragonicUser"}]
+    disabled = (disable_thinking and "enable_thinking" in template
+                and _supports_thinking(formatter, messages))
+    if disabled:
+        # Bind the same option for counting and inference, including MCP follow-ups.
+        formatter = partial(formatter, enable_thinking=False)
+        handler = partial(handler, enable_thinking=False)
+    if probe:
         try:
-            # llama-cpp-python uses ImmutableSandboxedEnvironment and owns BOS/EOS.
-            formatter = create_formatter(model, template)
-            if probe or save:
-                messages = [{"role": "system", "content": "DragonicSystem"},
-                            {"role": "user", "content": "DragonicUser"}]
-                prompt = formatter(messages=messages).prompt
-                if any(m["content"] not in prompt for m in messages):
-                    raise ValueError(tr("Template omitted the system or user message."))
-            handler = formatter.to_chat_handler()
-        except Exception as error:
-            raise ValueError(tr("Invalid chat template: {error}").format(error=error)) from error
+            prompt = formatter(messages=messages).prompt
+        except (ValueError, UndefinedError) as error:
+            # Jinja's raise_exception rejects unsupported roles or message layouts.
+            raise IncompatibleTemplate(str(error)) from error
+        if any(m["content"] not in prompt for m in messages):
+            raise ValueError(tr("Template omitted the system or user message."))
+    return formatter, handler, disabled
+
+
+def configure_template(model, path, choice="auto", *, save=None, probe=False, disable_thinking=False,
+                       skip=(), output=print):
+    """Try each candidate once before committing the effective choice."""
+    from jinja2 import TemplateError
+
+    def warn(key):
+        output(fallback_notice(key))
+
+    rejected = set(skip)
+    while True:
+        selection = None
+        try:
+            selection, template = select(model, path, choice, TEMPLATES, skip=rejected, warn=warn if probe else None)
+            formatter, handler, disabled = _prepare(model, template, probe or save is not None, disable_thinking)
+            break
+        except (ValueError, OSError, TypeError, TemplateError) as error:
+            # Reject a typo or unsafe new file without replacing a working preference.
+            if not probe and not isinstance(error, IncompatibleTemplate):
+                raise ValueError(tr("Invalid chat template: {error}").format(error=error)) from error
+            key = selection.key if selection else choice
+            warn(key)
+            rejected.add(key)
+            if not selection and choice == "auto":
+                # The catalog itself is unavailable. There are no more candidates.
+                selection = Selection("text", tr("Plain text"), "auto")
+                formatter, handler, disabled = None, None, False
+                break
+            choice, probe = "auto", True
+            if model is None and save:
+                return save(choice)  # Metadata will be available when the model loads.
     if save:
-        save()
+        save(selection.choice)
     if model is not None:
         if handler or getattr(model, "_dragonic_formatter", None):
             model.chat_handler = handler
         model._dragonic_formatter = formatter
         model._dragonic_template = selection
+        model._dragonic_thinking_disabled = disabled
         model._dragonic_path = Path(path)
 
 
-def load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0, template_choice="auto"):
+def load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0, template_choice="auto", disable_thinking=False):
     # Keep the GPU capability probe, but defer model construction (and CPU
     # backend import) until after the resource warning and consent.
     if n_gpu_layers and not gpu_available():
@@ -107,7 +171,7 @@ def load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0, template_choice="a
         options["n_threads"] = n_threads
     llm = _new_llama(**options)
     try:
-        configure_template(llm, path, template_choice, probe=True)
+        configure_template(llm, path, template_choice, probe=True, disable_thinking=disable_thinking)
     except Exception:
         llm.close()
         raise

@@ -160,6 +160,10 @@ class PreferenceTests(FormatterFixtureMixin, unittest.TestCase):
         run("/template auto")
         self.assertTrue(Chat._has_gguf_template(self.model))
         self.assertFalse(Chat._load_config()["template_overrides"])
+        with patch.object(T, "available", return_value={"phi4-mini": "Phi-4 Mini"}):
+            self.assertIn("[1] phi4-mini", run("/moldes", "/molde definir 1"))
+            self.assertIn("Invalid option.", run("/template set 0"))
+            self.assertEqual(Chat.template_choice(self.path), "phi4-mini")
         self.model.create_chat_completion.assert_not_called()
 
     def test_invalid_preference_preserves_other_models(self):
@@ -168,17 +172,147 @@ class PreferenceTests(FormatterFixtureMixin, unittest.TestCase):
             cfg = Chat.validate_config({"template_overrides": {key: "text", "bad": []}})
         self.assertEqual(cfg["template_overrides"], {key: "text"})
 
+    def settings(self, *answers):
+        with patch("builtins.input", side_effect=answers), patch("builtins.print"), \
+             patch.object(Main, "list_models", return_value=[self.path]), \
+             patch.object(Main.INTERFACE, "clear_screen"), patch.object(Main.INTERFACE, "panel") as panel:
+            Main.configure_system()
+        return [call.args[0] for call in panel.call_args_list]
+
+    def test_numbered_format_default_and_override(self):
+        with patch.object(T, "available", side_effect=AssertionError("Unexpected template list")):
+            self.settings("4", "3", "3", "0", "0")
+            self.assertEqual(Chat.config["chat_format"], "text")
+            self.settings("7", "1", "invalid", "1", "", "0")
+            self.assertEqual(Chat.template_choice(self.path), "auto")
+            self.assertEqual(Chat.template_choice("other.gguf"), "text")
+
+    def test_numbered_back_and_invalid_input(self):
+        titles = self.settings("7", "1", "2", "999", "0", "0", "0", "0")
+        self.assertEqual(titles[1:-1], ["Choose a model", "Chat format", "Choose a template",
+                                       "Chat format", "Choose a model"])
+        self.assertFalse(Chat.CONFIG_PATH.exists())
+
+    def test_manual_from_default_keeps_default(self):
+        with patch.object(T, "available", return_value={"phi4-mini": "Phi-4 Mini"}):
+            self.settings("4", "3", "2", "1", "1", "", "0", "0")
+        self.assertEqual(Chat.template_choice(self.path), "phi4-mini")
+        self.assertEqual(Chat.template_choice("other.gguf"), "auto")
+
     def test_settings_and_legacy_text_default(self):
         self.assertFalse(Chat.validate_config({"chat_format": "text"})["template_overrides"])
-        with patch("builtins.input", side_effect=["7", "phi4-mini", "", "0"]), \
-             patch.object(Main, "load_model", return_value=self.path), patch.object(Main.INTERFACE, "panel"), \
-             patch.object(Chat, "list_templates"), patch("builtins.print"):
-            Main.configure_system()
+        number = str(list(T.available()).index("phi4-mini") + 1)
+        self.settings("7", "1", "2", number, "", "0")
         self.assertEqual(Chat.template_choice(self.path), "phi4-mini")
         Chat.config["chat_format"] = "text"
         Chat.change_template(self.model, self.path, "auto")
         self.assertTrue(Chat._has_gguf_template(self.model))
         self.assertEqual(Chat.template_choice("other.gguf"), "text")
+
+    def test_wrong_architecture_and_variant_reset_only_this_model(self):
+        Chat.config.update(chat_format="text", disable_thinking=True)
+        self.model.metadata["general.architecture"] = "phi3"
+        self.model.metadata["general.name"] = "Phi-4-mini-instruct"
+        notices = []
+        for key in ("qwen3", "phi4"):
+            Chat.change_template(self.model, self.path, "phi4-mini")
+            Chat.change_template(self.model, self.path, key, output=notices.append)
+            self.assertEqual(T.current(self.model).key, "GGUF")
+            self.assertEqual(Chat.template_choice(self.path), "auto")
+            self.assertEqual(Chat.template_choice("other.gguf"), "text")
+            self.assertTrue(Chat.config["disable_thinking"])
+        self.assertEqual(len(notices), 2)
+
+    def test_saved_incompatible_choice_recovers_on_load_without_reloading_weights(self):
+        Chat.change_template(None, self.path, "phi4-mini")
+        self.model.metadata["general.architecture"] = "qwen3"
+        with patch.object(Main, "load_model", return_value=self.path), \
+             patch.object(Main.RESOURCE_CHECKS, "check_size", return_value=True), \
+             patch.object(Loader, "check_resources", return_value=False), \
+             patch.object(Loader, "_new_llama", return_value=self.model) as load, patch.object(Main.INTERFACE, "panel"):
+            model, _ = Main.get_model()
+        load.assert_called_once()
+        self.assertEqual(T.current(model).key, "GGUF")
+        self.assertFalse(Chat._load_config()["template_overrides"])
+
+    def test_bad_auto_candidates_are_skipped_once(self):
+        (self.root / "Custom").mkdir()
+        (self.root / "Custom" / "model.jinja").write_text(" ")
+        legacy = self.root / "model.jinja"
+        legacy.write_text(SIMPLE)
+        notices = []
+        model = Model({"tokenizer.chat_template": "{{"})
+        with patch.object(Loader, "TEMPLATES", self.root):
+            Loader.configure_template(model, "model.gguf", "removed", probe=True, output=notices.append)
+            self.assertEqual(T.current(model).key, "local:model")
+            self.assertEqual(len(notices), 3)
+            legacy.write_text("{{")
+            Loader.configure_template(model, "model.gguf", probe=True, output=notices.append)
+            self.assertEqual(T.current(model).choice, "auto")
+            self.assertFalse(Chat._has_gguf_template(model))
+            self.assertIsNone(model.chat_handler)
+
+    def test_late_render_failure_recovers_without_replaying_mcp(self):
+        (self.root / "manual.jinja").write_text(SIMPLE + "{% if messages|length > 2 %}{{ missing.content }}{% endif %}")
+        with patch.object(Loader, "TEMPLATES", self.root):
+            Chat.change_template(self.model, self.path, "local:manual")
+        self.model.create_chat_completion = Mock(side_effect=[
+            {"choices": [{"message": {"content": '<mcp>{"name":"calculate","arguments":{"expression":"2+3"}}</mcp>'}}]},
+            {"choices": [{"message": {"content": "5"}}]},
+        ])
+        with patch.object(Chat.MCP, "call_tool", wraps=Chat.MCP.call_tool) as call:
+            inputs = iter(["2+3", "/exit"])
+            lines = []
+            Chat.chat(self.model, input_fn=lambda _: next(inputs), output=lines.append)
+        call.assert_called_once()
+        self.assertIn("Model: 5", lines)
+        self.assertEqual(T.current(self.model).key, "GGUF")
+        self.assertEqual(Chat.template_choice(self.path), "auto")
+
+    def test_context_or_tokenizer_error_does_not_change_template(self):
+        Chat.change_template(self.model, self.path, "phi4-mini")
+        Chat.config.update(n_ctx=128, max_tokens=100)
+        self.model.create_chat_completion = Mock()
+        for tokenizer in (lambda *a, **kw: range(300), Mock(side_effect=RuntimeError("tokenizer"))):
+            self.model.tokenize = tokenizer
+            with self.assertRaises(ValueError):
+                Chat._prepare_turn(self.model, [], "system", "question", False, self.fail)
+            self.assertEqual(Chat.template_choice(self.path), "phi4-mini")
+        self.model.create_chat_completion.assert_not_called()
+
+    def test_thinking_settings_load_switch_and_restore(self):
+        self.assertFalse(Chat.validate_config({})["disable_thinking"])
+        with patch("builtins.print"):
+            self.assertFalse(Chat.validate_config({"disable_thinking": "false"})["disable_thinking"])
+        self.settings("8", "0", "0")
+        self.assertFalse(Chat.CONFIG_PATH.exists())
+        self.settings("8", "2", "0")
+        self.assertTrue(Chat._load_config()["disable_thinking"])
+        self.model.metadata["tokenizer.chat_template"] = SIMPLE + "{% if enable_thinking|default(true) %}THINK{% endif %}"
+        with patch.object(Main, "load_model", return_value=self.path), \
+             patch.object(Main.RESOURCE_CHECKS, "check_size", return_value=True), \
+             patch.object(Loader, "check_resources", return_value=False), \
+             patch.object(Loader, "_new_llama", return_value=self.model), patch.object(Main.INTERFACE, "panel"):
+            model, _ = Main.get_model()
+        self.assertEqual(model._dragonic_formatter(messages=MESSAGES).prompt, "SYSONETWOTHREE")
+        Chat.change_template(model, self.path, "text")
+        self.assertFalse(model._dragonic_thinking_disabled)
+        Chat.change_template(model, self.path, "auto")
+        self.assertTrue(model._dragonic_thinking_disabled)
+        self.settings("8", "1", "0")
+        self.assertFalse(Chat._load_config()["disable_thinking"])
+        Chat.change_template(model, self.path, "auto")
+        self.assertTrue(model._dragonic_formatter(messages=MESSAGES).prompt.endswith("THINK"))
+
+    def test_unsupported_templates_keep_original_prompt(self):
+        for suffix in ("<think>", "{# enable_thinking #}", "{% if enable_thinking is defined %}{{ missing }}{% endif %}"):
+            with self.subTest(suffix=suffix):
+                model = Model({"tokenizer.chat_template": SIMPLE + suffix})
+                Loader.configure_template(model, self.path, probe=True)
+                before = model._dragonic_formatter(messages=MESSAGES).prompt
+                Loader.configure_template(model, self.path, probe=True, disable_thinking=True)
+                self.assertFalse(model._dragonic_thinking_disabled)
+                self.assertEqual(model._dragonic_formatter(messages=MESSAGES).prompt, before)
 
     def test_library_context_mcp_and_stops(self):
         Chat.change_template(self.model, self.path, "phi4-mini")
@@ -202,13 +336,22 @@ class PreferenceTests(FormatterFixtureMixin, unittest.TestCase):
             session.return_value.prompt.return_value = "/exit"
             Chat.chat(self.model, output=lambda _: None)
             meta = session.call_args.kwargs["completer"].meta_dict
-            self.assertEqual(meta["/molde definir"], "Selecionar um template de chat pelo ID")
+            self.assertEqual(meta["/molde definir"], "Selecionar um template de chat por número ou ID")
             self.assertEqual(meta["/template set"], meta["/molde definir"])
         self.assertIn("Embutido", T.select(self.model, self.path)[0].source)
 
 
 @unittest.skipUnless(os.environ.get("DRAGONIC_TEST_NATIVE_FORMATTER") == "1", "Opt-in llama_cpp formatter")
 class NativeTests(unittest.TestCase):
+    def test_manual_template_rejecting_system_role_returns_to_auto(self):
+        model = Model({"tokenizer.chat_template": SIMPLE})
+        with tempfile.TemporaryDirectory() as folder, patch.object(Loader, "TEMPLATES", Path(folder)):
+            Path(folder, "manual.jinja").write_text("{{ raise_exception('Unsupported system role') }}")
+            save = Mock()
+            Loader.configure_template(model, "model.gguf", "local:manual", save=save, output=Mock())
+            save.assert_called_once_with("auto")
+            self.assertEqual(T.current(model).key, "GGUF")
+
     def test_every_template_multiturn_and_token_parity(self):
         for key in T.catalog():
             with self.subTest(key=key):
@@ -224,6 +367,27 @@ class NativeTests(unittest.TestCase):
                 model.chat_handler(llama=model, messages=MESSAGES, max_tokens=2)
                 self.assertEqual(model.tokenizations[0], model.tokenizations[1])
                 self.assertEqual(total, len(model.inference_prompt))
+
+    def test_thinking_switch_and_token_counts(self):
+        supported = {"qwen3", "qwen3.5", "qwen3.5-small", "smollm3", "gemma4"}
+        for key in T.catalog():
+            with self.subTest(key=key):
+                model = Model()
+                Loader.configure_template(model, "model.gguf", key)
+                expected = model._dragonic_formatter(messages=MESSAGES, enable_thinking=False).prompt
+                Loader.configure_template(model, "model.gguf", key, disable_thinking=True, probe=True)
+                self.assertEqual(model._dragonic_thinking_disabled, key in supported)
+                self.assertEqual(model._dragonic_formatter(messages=MESSAGES).prompt, expected)
+                if key in supported:
+                    if key == "gemma4":
+                        self.assertNotIn("<|think|>", expected)
+                    else:
+                        self.assertTrue(expected.rstrip().endswith("<think>\n\n</think>"))
+                    options = Chat._tool_options(True)
+                    total = Chat._count_message_tokens(model, MESSAGES, **options)
+                    model.chat_handler(llama=model, messages=MESSAGES, max_tokens=2, **options)
+                    self.assertEqual(model.tokenizations[0], model.tokenizations[1])
+                    self.assertEqual(total, len(model.inference_prompt))
 
     def test_reference_prompts_thinking_and_tools(self):
         model = Model()

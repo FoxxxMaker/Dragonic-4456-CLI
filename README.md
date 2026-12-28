@@ -25,16 +25,12 @@ Install Python 3.12 or 3.13 (including its `venv` support), Git if cloning, and 
 ```bash
 git clone --branch v4.1.0-WindowsExperimental https://github.com/FoxxxMaker/Dragonic-4456-CLI.git
 cd Dragonic-4456-CLI
-bash install_linux.sh
+./run_linux
 ```
 
-You can also extract the distribution ZIP and run the same installer in its root. The installer selects Python 3.13 first, then 3.12; set `PYTHON=python3.12` to choose explicitly. It creates `.venv`, installs pinned binary wheels, checks dependencies and initializes the native backend. It does not compile C++.
+The first launch creates `.venv` and installs the CPU backend. Later launches reuse that environment. If your ZIP extractor drops executable permissions, use `bash run_linux`. For other backends, see [installation](docs/Installation.md).
 
-Download an instruction-tuned `.gguf` model from a reputable source, check its license, and place it in `Models/`. No model is bundled. Start Dragonic with:
-
-```bash
-.venv/bin/python Main.py
-```
+Download an instruction-tuned `.gguf` model from a reputable source, check its license, and place it in `Models/`. No model is bundled.
 
 Select **1 — Start local chat**, choose a model and type a message. Select **6 — Language / Idioma** to switch between English (US) and Portuguese (Brazil); this changes interface labels, not the model's language.
 
