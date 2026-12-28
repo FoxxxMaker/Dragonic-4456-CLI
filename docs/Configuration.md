@@ -55,7 +55,8 @@ instructions for subsequent replies; it does not replace previous messages.
 | `n_ctx` | Context length available to prompt, history, tools, and output |
 | `n_gpu_layers` | GPU offload layer count; `0` for CPU, `-1` for all |
 | `n_threads` | CPU inference threads; `0` lets backend decide |
-| `chat_format` | `auto`: GGUF or external Jinja template; `text`: force plain text prompts |
+| `chat_format` | Default for models without an override. `auto` detects the format and `text` uses plain prompts |
+| `template_overrides` | Per-model ID, `auto` or `text`, keyed by a digest of the resolved path |
 | `models_directory` | Model folder; relative to project root or an absolute path |
 | `last_model_path` | Last successfully loaded GGUF; set automatically, ENTER reloads if still listed |
 | `system_prompt` | Instruction for the model |

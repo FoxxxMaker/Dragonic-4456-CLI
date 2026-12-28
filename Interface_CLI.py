@@ -120,6 +120,7 @@ def show_settings_categories(profile, output=print):
         tr("[4] Model and performance"),
         tr("[5] Instructions and output"),
         tr("[6] Conversation backups"),
+        tr("[7] Chat templates by model"),
         tr("[B] Run model benchmark"),
         tr("[0] Back"),
     ], output)

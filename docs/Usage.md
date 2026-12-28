@@ -22,6 +22,10 @@
 
 | Command | Behavior |
 |---|---|
+| `/template`, `/template info` | Show the active format or its details and sources |
+| `/templates` | List built-in and personal IDs |
+| `/template set qwen3` | Select an ID for this model |
+| `/template auto`, `/template text` | Restore detection or use legacy text |
 | `/mcp` | List available local MCP-style tools |
 | `/current_time` | Read the machine's local date and time directly |
 | `/calculate 1537 * 293` | Evaluate arithmetic directly (450341) |

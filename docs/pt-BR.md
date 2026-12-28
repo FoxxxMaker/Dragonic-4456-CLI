@@ -82,7 +82,13 @@ Sugestão inicial: contexto 2048, saída 256, temperatura 0,2, histórico de 10 
 
 ## Modelos e templates
 
-O GGUF deve ser compatível com a biblioteca nativa. O template integrado tem prioridade. Para um modelo sem template embutido, coloque um arquivo Jinja UTF-8 com o mesmo nome-base em `Templates/`: `Models/exemplo.gguf` usa `Templates/exemplo.jinja`. Use o template autêntico da família do modelo. Um template vazio ou inválido gera erro; sem ambos, o aplicativo usa um prompt textual legado.
+Escolha em **Configurações → 7** ou no chat. Use `/molde` para ver o atual, `/moldes` para listar, `/molde info` para ver detalhes, `/molde definir qwen3` para escolher, `/molde texto` para usar texto simples e `/molde auto` para restaurar a detecção. A troca vale no próximo turno sem recarregar os pesos. O caminho do GGUF identifica a preferência em `template_overrides`. Os perfis a preservam.
+
+A escolha por modelo tem prioridade sobre o padrão `chat_format`. Em `auto`, o Dragonic procura o template embutido, depois `Templates/Custom/exemplo.jinja` e `Templates/exemplo.jinja` para `exemplo.gguf`. Esses arquivos aparecem como `custom:exemplo` e `local:exemplo`. Por fim, cruza metadados e nome do arquivo com o catálogo. Sem identificação segura, avisa e usa texto.
+
+Use Jinja UTF-8 confiável de até 128 KiB. A sandbox não limita todo o consumo de CPU e RAM. Se a troca falhar, a preferência anterior permanece. Se a carga falhar, revise o template e restaure a seleção nas configurações. O backend pode rejeitar o GGUF antes de entregar os metadados. Contagem e inferência usam o mesmo formatador. A biblioteca usa MCP por texto. Templates pessoais e embutidos mantêm o fluxo de ferramentas anterior.
+
+Consulte [variantes e limites](../Templates/README.md) e [licenças](../Templates/LICENSES.txt). Para adicionar um formato autorizado, coloque `chat_template.jinja` na pasta da família e versão. No [catálogo](../Templates/registry.json), registre ID, arquitetura, repositórios do Hugging Face com revisões, arquivo original, licença e SHA-256 do texto UTF-8 com quebras LF. Reutilize arquivos idênticos, preserve os avisos e teste com `DRAGONIC_TEST_NATIVE_FORMATTER=1 python -m unittest discover -s tests` no Linux. O ZIP confere os hashes e exclui templates pessoais.
 
 ## Backups, privacidade e diagnóstico
 

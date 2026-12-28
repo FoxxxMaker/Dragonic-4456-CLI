@@ -18,5 +18,17 @@
   "/perfil programacao": "Switch to Coding profile",
   "/perfil programação": "Switch to Coding profile",
   "/perfil produtividade": "Switch to Productivity profile",
-  "/perfil personalizado": "Switch to Custom profile"
+  "/perfil personalizado": "Switch to Custom profile",
+  "/template": "Show current chat template",
+  "/molde": "Show current chat template",
+  "/templates": "List chat templates and commands",
+  "/moldes": "List chat templates and commands",
+  "/template auto": "Select a template automatically",
+  "/molde auto": "Select a template automatically",
+  "/template info": "Show template details",
+  "/molde info": "Show template details",
+  "/template set": "Select a chat template by ID",
+  "/molde definir": "Select a chat template by ID",
+  "/template text": "Use plain text prompts",
+  "/molde texto": "Use plain text prompts"
 }

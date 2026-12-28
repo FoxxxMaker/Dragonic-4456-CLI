@@ -10,13 +10,16 @@ Manual Linux tests before the final stabilization PR demonstrated inference usin
 
 Download from a trusted publisher or quantizer and verify the file checksum when provided. Model licenses vary; the MIT license of Dragonic does not license GGUF weights.
 
-## Embedded and external templates
+## Offline templates
 
-Embedded metadata (`tokenizer.chat_template` or `tokenizer.chat_template.default`) takes priority. If the GGUF has no embedded template, place a UTF-8 Jinja file with exactly the same base name in `Templates/`:
+Use **System settings → 7** before loading, or change the current model with [chat commands](Usage.md#chat-commands). Changes apply on the next turn without reloading weights. Profiles leave them alone. Moving a GGUF changes its preference key.
 
-```text
-Models/example-Q4_K_M.gguf
-Templates/example-Q4_K_M.jinja
-```
+1. An explicit template or `text` takes priority. `auto` first checks `tokenizer.chat_template` and `tokenizer.chat_template.default`.
+2. For `example.gguf`, try `Templates/Custom/example.jinja`, then the older `Templates/example.jinja`. Select them explicitly as `custom:example` or `local:example`.
+3. Match an official name using GGUF metadata and filename, checking architecture when available. With no clear match, Dragonic warns and uses plain text. Check the actual fine-tune before overriding it.
 
-Use the model author's template, compatible with `Jinja2ChatFormatter`. Invalid or empty external templates produce an error rather than silently choosing a different one. If neither embedded nor external format is available, Dragonic uses its legacy text prompt, which may cause repetitions or poor tool calling for some models. Model-generated Markdown, LaTeX and reasoning tags are shown as plain terminal text. The Base model and Instruct model of the same family can require different formats.
+Use trusted UTF-8 Jinja files up to 128 KiB. The sandbox limits access but cannot guarantee CPU or memory bounds. A failed change keeps the previous selection. If loading fails, check the template and reset the preference in settings. The backend itself can reject a GGUF before Dragonic receives its metadata.
+
+[Formats, tested variants and limits](../Templates/README.md) · [Licenses](../Templates/LICENSES.txt). Built-ins use text MCP only. Embedded and personal templates retain the existing tool flow. Counting and chat inference share a formatter. Reasoning tags can appear literally.
+
+To add a format, place the authorized `chat_template.jinja` under its family and version. Add an ID to [registry.json](../Templates/registry.json) with architecture, HF repositories mapped to commit IDs, original filename, license and SHA-256 of UTF-8 text with LF endings. Reuse the same path for identical templates. Preserve notices and test with `DRAGONIC_TEST_NATIVE_FORMATTER=1 python -m unittest discover -s tests`. The ZIP verifies the registered digests and excludes personal templates.

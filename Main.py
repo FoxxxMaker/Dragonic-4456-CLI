@@ -49,6 +49,7 @@ try:
     import Backup_Chat as BACKUP
     import Benchmark
     import Model_Loader as MODEL_LOADER
+    import Template_Manager as Templates
     import Chat as CHAT
     import Profiles as PROFILES
     import Check_Size as RESOURCE_CHECKS
@@ -121,6 +122,9 @@ def get_model():
         LOG.info("Loading model %s; n_ctx=%s; n_gpu_layers=%s",
                  path.name, CHAT.config.get("n_ctx", 2048), CHAT.config.get("n_gpu_layers", 0))
         model_options = {}
+        choice = CHAT.template_choice(path)
+        if choice != "auto":
+            model_options["template_choice"] = choice
         if CHAT.config.get("n_threads", 0) > 0:
             model_options["n_threads"] = CHAT.config["n_threads"]
         model = MODEL_LOADER.load_model(
@@ -142,6 +146,11 @@ def get_model():
     if model is None:
         return None
     LOG.info("Model loaded: %s", path.name)
+    if Templates.current(model):
+        INTERFACE.panel(tr("Model information"), [
+            path.name, Templates.architecture(model), *CHAT.template_info(model),
+            tr("/templates lists options. Use /template info for details."),
+        ])
     # Only remember successfully initialized models. Failure to save must not
     # discard a usable loaded model, nor overwrite an earlier valid selection.
     try:
@@ -244,7 +253,7 @@ def _change_setting(key, label, kind, minimum):
     elif kind == "bool":
         _save_change(key, not CHAT.config.get(key, False))
     elif kind == "format":
-        value = input(tr("Chat format (auto = GGUF template, text = plain prompt): ")).strip().lower()
+        value = input(tr("Default format (auto = detect, text = plain prompt): ")).strip().lower()
         if value in ("auto", "text"):
             _save_change(key, value)
         else:
@@ -330,6 +339,19 @@ def configure_system():
             return
         if choice == "1":
             _configure_profile()
+        elif choice == "7":
+            try:
+                CHAT.list_templates()
+                path = load_model()
+                if path:
+                    print(tr("Current preference: {choice}").format(choice=CHAT.template_choice(path)))
+                    value = input(tr("Template ID, auto or text (ENTER to cancel): ")).strip()
+                    if value:
+                        CHAT.change_template(None, path, value)
+                        print(tr("Template preference saved."))
+            except (ValueError, OSError, TypeError, RuntimeError, ImportError) as error:
+                print(tr("Template error: {error}").format(error=error))
+            input(tr("Press ENTER to continue: "))
         elif choice in SETTINGS_GROUPS:
             _configure_group(choice)
         elif choice == "b":

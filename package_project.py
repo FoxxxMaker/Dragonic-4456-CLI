@@ -5,6 +5,8 @@ import json
 import zipfile
 from pathlib import Path
 
+import Template_Manager as Templates
+
 
 ROOT = Path(__file__).resolve().parent
 EXCLUDED_COMPONENTS = {
@@ -14,7 +16,7 @@ EXCLUDED_COMPONENTS = {
 EXCLUDED_NAMES = {"servidores.json", ".env", ".env.local", "Config.local.json"}
 EXCLUDED_SUFFIXES = {".gguf", ".bin", ".pyc", ".pyo", ".log", ".tmp", ".pem", ".key"}
 ROOT_FILES = {
-    "Backup_Chat.py", "Benchmark.py", "Model_Loader.py", "Chat.py", "Chat_History.py",
+    "Template_Manager.py", "Backup_Chat.py", "Benchmark.py", "Model_Loader.py", "Chat.py", "Chat_History.py",
     "Check_Size.py", "Config.json", "Diagnostics.py", "MSVC_Download.py", "MSVC_Assisted.py", "package_project.py", "Interface_CLI.py",
     "LICENSE", "Main.py", "Profiles.py", "MCP_Integrations.py", "MCP_Local.py", "README.md",
     "install_linux.sh", "install_windows.ps1", "Instalar_Dragonic_Windows.cmd",
@@ -42,15 +44,21 @@ DISTRIBUTION_CONFIG = {
     "seed": -1,
     "n_threads": 0,
     "chat_format": "auto",
+    "template_overrides": {},
     "models_directory": "Models",
     "last_model_path": "",
 }
 
 
 def _project_files():
-    paths = []
+    root = ROOT / "Templates"
+    paths = {"Templates/registry.json", "Templates/LICENSES.txt", "Templates/Custom/.gitkeep"}
+    # Clean installers run before Jinja is installed. Verify the pinned, render-tested content.
+    for item in Templates.catalog(root).values():
+        Templates.builtin(root, item)
+        paths.add("Templates/" + item["path"])
     for path in ROOT.rglob("*"):
-        if not path.is_file():
+        if path.is_symlink() or not path.is_file():
             continue
         relative = path.relative_to(ROOT)
         if (
@@ -59,7 +67,10 @@ def _project_files():
             or (relative.parts[0] == "locales" and relative.suffix in {".po", ".mo", ".md"})
             or relative.as_posix() in {"MCP_Servers/README.md", "Models/README.md", "Templates/README.md"}
         ) and _is_allowed(relative):
-            paths.append(relative.as_posix())
+            paths.add(relative.as_posix())
+    for name in paths:
+        if (ROOT / name).resolve() != (ROOT / name).absolute():
+            raise ValueError(f"Unsafe package path: {name}")
     return sorted(paths)
 
 
@@ -85,6 +96,7 @@ def create_package(destination):
             input_fn.compress_type = zipfile.ZIP_DEFLATED
             input_fn.external_attr = 0o100644 << 16
             content = (
+                b"" if name.endswith("/.gitkeep") else
                 json.dumps(DISTRIBUTION_CONFIG, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
                 if name == "Config.json"
                 else (ROOT / name).read_bytes()

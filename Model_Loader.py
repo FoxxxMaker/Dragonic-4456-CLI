@@ -3,8 +3,7 @@ import subprocess
 from pathlib import Path
 
 from Check_Size import check_resources
-
-TEMPLATES = Path(__file__).resolve().parent / "Templates"
+from Template_Manager import ROOT as TEMPLATES, embedded_template, select
 
 
 def detect_nvidia(run=subprocess.run):
@@ -32,15 +31,6 @@ def gpu_available():
     return bool(llama_supports_gpu_offload())
 
 
-def embedded_template(model):
-    metadata = getattr(model, "metadata", {}) or {}
-    for key in ("tokenizer.chat_template", "tokenizer.chat_template.default"):
-        value = metadata.get(key)
-        if isinstance(value, str) and value.strip():
-            return value
-    return None
-
-
 def _new_formatter(**options):
     """Load the real formatter lazily; unit tests can replace this boundary."""
     from llama_cpp.llama_chat_format import Jinja2ChatFormatter
@@ -63,24 +53,34 @@ def create_formatter(model, template):
                           eos_token=token("token_eos"), stop_token_ids=[getattr(model, "token_eos", lambda: -1)()])
 
 
-def configure_template(model, path):
-    template = embedded_template(model)
-    if template is None:
-        external = TEMPLATES / (Path(path).stem + ".jinja")
-        if not external.is_file():
-            return
-        template = external.read_text(encoding="utf-8-sig")
-        if not template.strip():
-            raise ValueError(tr("Empty chat template: {name}").format(name=external.name))
-    try:
-        formatter = create_formatter(model, template)
-    except Exception as error:
-        raise ValueError(tr("Invalid chat template: {error}").format(error=error)) from error
-    model.chat_handler = formatter.to_chat_handler()
-    model._dragonic_formatter = formatter
+def configure_template(model, path, choice="auto", *, save=None, probe=False):
+    """Compile before committing a preference or touching the live handler."""
+    selection, template = select(model, path, choice, TEMPLATES)
+    formatter = handler = None
+    if template:
+        try:
+            # llama-cpp-python uses ImmutableSandboxedEnvironment and owns BOS/EOS.
+            formatter = create_formatter(model, template)
+            if probe or save:
+                messages = [{"role": "system", "content": "DragonicSystem"},
+                            {"role": "user", "content": "DragonicUser"}]
+                prompt = formatter(messages=messages).prompt
+                if any(m["content"] not in prompt for m in messages):
+                    raise ValueError(tr("Template omitted the system or user message."))
+            handler = formatter.to_chat_handler()
+        except Exception as error:
+            raise ValueError(tr("Invalid chat template: {error}").format(error=error)) from error
+    if save:
+        save()
+    if model is not None:
+        if handler or getattr(model, "_dragonic_formatter", None):
+            model.chat_handler = handler
+        model._dragonic_formatter = formatter
+        model._dragonic_template = selection
+        model._dragonic_path = Path(path)
 
 
-def load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0):
+def load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0, template_choice="auto"):
     # Keep the GPU capability probe, but defer model construction (and CPU
     # backend import) until after the resource warning and consent.
     if n_gpu_layers and not gpu_available():
@@ -107,7 +107,7 @@ def load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0):
         options["n_threads"] = n_threads
     llm = _new_llama(**options)
     try:
-        configure_template(llm, path)
+        configure_template(llm, path, template_choice, probe=True)
     except Exception:
         llm.close()
         raise

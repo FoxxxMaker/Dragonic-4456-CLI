@@ -667,3 +667,102 @@ msgstr "Pasta dos modelos"
 
 msgid "Models folder does not exist."
 msgstr "A pasta dos modelos não existe."
+
+msgid "Automatic"
+msgstr "Automático"
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Templates: /template set <id> | /template auto | /template info | /template text"
+msgstr "Templates: /molde definir <id> | /molde auto | /molde info | /molde texto"
+
+msgid "No unique match. Using text. Choose a template with /template set <id>."
+msgstr "Sem identificação segura. Usando texto. Escolha com /molde definir <id>."
+
+msgid "Chat template: {key} | {source} | {mode}"
+msgstr "Template do chat: {key} | {source} | {mode}"
+
+msgid "Tool calling: unverified"
+msgstr "Chamada de ferramentas não verificada"
+
+msgid "Experimental template | MCP via text only"
+msgstr "Template experimental | MCP apenas por texto"
+
+msgid "Template controls require a loaded model."
+msgstr "Carregue um modelo para gerenciar o template."
+
+msgid "Architecture: {arch}"
+msgstr "Arquitetura: {arch}"
+
+msgid "Template error: {error}"
+msgstr "Erro de template: {error}"
+
+msgid "Model information"
+msgstr "Informações do modelo"
+
+msgid "/templates lists options. Use /template info for details."
+msgstr "Use /moldes para listar as opções e /molde info para ver detalhes."
+
+msgid "Template preference saved."
+msgstr "Preferência de template salva."
+
+msgid "Default format (auto = detect, text = plain prompt): "
+msgstr "Formato padrão (auto = detectar, text = texto simples): "
+
+msgid "Current preference: {choice}"
+msgstr "Preferência atual: {choice}"
+
+msgid "Template ID, auto or text (ENTER to cancel): "
+msgstr "ID do template, auto ou text (ENTER para cancelar): "
+
+msgid "Invalid template catalog."
+msgstr "Catálogo de templates inválido."
+
+msgid "Unsafe template path."
+msgstr "Caminho de template inseguro."
+
+msgid "Template differs from the catalog."
+msgstr "O template difere da versão do catálogo."
+
+msgid "Plain text"
+msgstr "Texto simples"
+
+msgid "Unknown template. Use /templates."
+msgstr "Template desconhecido. Use /moldes."
+
+msgid "Built-in"
+msgstr "Biblioteca local"
+
+msgid "Invalid or oversized GGUF chat template."
+msgstr "Template do GGUF inválido ou grande demais."
+
+msgid "Missing or oversized template file: {name}"
+msgstr "Arquivo de template ausente ou grande demais: {name}"
+
+msgid "Embedded"
+msgstr "Embutido"
+
+msgid "[7] Chat templates by model"
+msgstr "[7] Templates de chat por modelo"
+
+msgid "Template omitted the system or user message."
+msgstr "O template omitiu a mensagem do sistema ou do usuário."
+
+msgid "Show current chat template"
+msgstr "Mostrar o template atual do chat"
+
+msgid "Select a template automatically"
+msgstr "Selecionar um template automaticamente"
+
+msgid "Show template details"
+msgstr "Mostrar os detalhes do template"
+
+msgid "List chat templates and commands"
+msgstr "Listar templates e comandos do chat"
+
+msgid "Use plain text prompts"
+msgstr "Usar prompts de texto simples"
+
+msgid "Select a chat template by ID"
+msgstr "Selecionar um template de chat pelo ID"
