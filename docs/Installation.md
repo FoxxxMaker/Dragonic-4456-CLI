@@ -1,21 +1,23 @@
 # Installation
 
-[Português (Brasil)](pt-BR.md#instalação)
+[Windows setup](Windows-Experimental.en-US.md) · [Português (Brasil)](pt-BR.md#instalação)
 
-## Supported Beta target
+## Linux CPU requirements
 
 - Linux on x86-64, with the CPU backend (`n_gpu_layers=0`). The local test machine is Fedora x86-64; other distributions require validation and compatible binary wheels.
 - Python **3.12 or 3.13**, with the `venv` module and pip available. Python 3.14 and newer are outside the Beta support range.
 - Internet access during the standard installation and model download. Once installed, local inference and the built-in MCP-style tools work offline.
 - Sufficient available RAM and storage for the model, Python environment, KV cache, and working buffers. There is no universal minimum for every GGUF. For initial testing, start with a compact quantized model and 8 GiB of RAM or more if available; close other memory-heavy applications and watch the pre-load estimate.
 
-## Fresh installation
+## Fresh Linux installation
 
 Clone the repository or extract the release ZIP. From the directory containing `Main.py`, run:
 
 ```bash
-bash install_linux.sh
+./run_linux
 ```
+
+If the ZIP extractor drops executable permissions, use `bash run_linux`. The launcher runs the CPU installer when `.venv/bin/python` is missing. To use Vulkan or CUDA, run `bash install_linux.sh --backend vulkan` or `PYTHON=python3.12 bash install_linux.sh --backend cuda` before the first launch.
 
 The installer tries `python3.13`, `python3.12`, then an eligible `python3`. To select an interpreter explicitly:
 
@@ -27,17 +29,13 @@ PYTHON=python3.13 bash install_linux.sh
 
 It creates `.venv`, updates pip and installs pinned dependencies using `--only-binary=:all:` and the llama-cpp-python CPU wheel index. It checks `pip check`, imports the dependencies, and initializes the native backend. No local C++ build is attempted. If the required binary wheel is unavailable, installation fails rather than silently compiling.
 
-Place one GGUF file in `Models/`, then start:
+Place a GGUF file in `Models/`. You can start Dragonic from any directory using the path to `run_linux`. It uses the project's virtual environment automatically.
 
-```bash
-.venv/bin/python Main.py
-```
-
-## Clean-install verification
+## Linux clean-install verification
 
 From a source checkout or extracted package, run `PYTHON=python3.12 bash tests/linux_clean_install.sh` and repeat with `python3.13`. The script creates a ZIP, extracts it into a temporary folder, runs the actual installer, verifies dependency consistency, compiles modules, runs unit tests, exports diagnostics, and starts/exits the CLI. It does not require a GGUF or prove every model can run. See [validation status](Beta.md).
 
-## Troubleshooting
+## Linux troubleshooting
 
 - **Incompatible Python:** install 3.12 or 3.13. Use `PYTHON` to specify the interpreter; don't change the distribution's system Python. If the existing `.venv` has an incompatible version, rename only `.venv` to preserve it and reinstall. Do not delete `Models/`, `Config.json`, or backups.
 - **Missing package / `No matching distribution found`:** use the installer rather than a bare `pip install -r requirements.txt`. Confirm network access, supported Python and architecture. If no binary wheel exists, report it; do not assume compilation is safe or supported by this Beta.
@@ -46,21 +44,19 @@ From a source checkout or extracted package, run `PYTHON=python3.12 bash tests/l
 - **Out of memory or very slow inference:** use a smaller quantization/model, reduce `n_ctx`, close other applications and keep GPU layers at 0. Cancel when the resource warning indicates a risk. A preliminary estimate cannot prevent every OOM or system failure.
 - **Incomplete answers:** increase `max_tokens` only if context and available memory permit. Reserve room for the system prompt, history, tool schemas and output.
 
-## Unsupported / experimental platforms
+## Windows 10/11 x64 — v4.1.0-WindowsExperimental BETA
 
-The Windows installer and GPU-related options remain in the repository for development, but Windows, Vulkan, CUDA, and ROCm are not supported in the first Linux CPU Beta. Do not enable GPU layers or rely on GPU detection as proof of GPU inference. See the roadmap and [known limitations](Beta.md).
+[Windows guide (EN)](Windows-Experimental.en-US.md) · [Guia do Windows (PT-BR)](Windows-Experimental.pt-BR.md)
 
+> [!WARNING]
+> **Older PCs, including motherboards with the Intel H61 chipset, may have driver compatibility issues.** Check the motherboard and GPU manufacturers’ support pages for drivers that match your exact hardware and Windows version. Start with CPU mode (`n_gpu_layers=0`). If Vulkan or CUDA fails, retry with the CPU installer. Compatibility varies by system.
 
-### Windows 10/11 x86-64 compatibility candidate (experimental)
-
-See the dedicated [V4.1.0-EXP Windows guide (EN-US)](Windows-Experimental.en-US.md) or [PT-BR guide](Windows-Experimental.pt-BR.md). The elevated repair path is experimental and should be tested only in a disposable Windows test environment until real validation is complete.
-
-Install official Python 3.12 or 3.13 x64. Extract the ZIP into a writable project folder rather than Program Files. The easiest path is to double-click `Instalar_Dragonic_Windows.cmd`; it installs the CPU backend and launches Dragonic after validation. `Abrir_Dragonic_Windows.cmd` starts an already installed copy.
+Extract the ZIP into a writable folder rather than Program Files, then double-click `Instalar_Dragonic_Windows.cmd`. Windows currently requires Python 3.12 x64. An existing compatible interpreter or `.venv` is reused. Otherwise, the installer asks before downloading CPython 3.12.10 from python.org, verifies its Windows Authenticode signature and publisher, and installs it for the current user without changing PATH or installing the launcher. This normally does not require administrator privileges. If declined or unsuccessful, install [Python 3.12 x64 manually](https://www.python.org/downloads/release/python-31210/) and retry. After validation, start Dragonic with `Abrir_Dragonic_Windows.cmd`.
 
 If you prefer PowerShell, from the project folder run:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion Auto -InstallMSVCRedist -Launch
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install_windows.ps1 -Backend CPU -PythonVersion 3.12 -InstallMSVCRedist
 ```
 
 The `-InstallMSVCRedist` option is opt-in. If the native backend cannot load, the installer asks before downloading and before running the official Microsoft x64 Visual C++ Redistributable through UAC. It verifies the embedded Microsoft Authenticode signature and retries `llama.dll`; canceling UAC or a failed post-install probe leaves the environment in place and reports the manual Microsoft URL.
@@ -158,11 +154,10 @@ Remove-Item Env:DRAGONIC_TEST_NATIVE_FORMATTER
 On Linux use `DRAGONIC_TEST_NATIVE_FORMATTER=1 python -m unittest discover -s tests -p test_resources_and_templates.py -k NativeFormatterIntegrationTests -v`. The opt-in test imports the real formatter, uses artificial model/tokenizer objects, and checks the exact rendered prompt. It does not run GGUF inference. The existing GGUF path smoke test is the separate real-model step. Default skips must be reported as skips, not passes.
 
 
-The installer uses the pinned upstream CPU wheel and checks native initialization. The normal install does not require elevation; `-InstallMSVCRedist` requests UAC only for the official Microsoft runtime repair. Do not download individual DLLs. Repeat with 3.13 in a separate fresh checkout or use the clean-install script, which creates an isolated copy.
+The installer uses the pinned upstream CPU wheel and checks native initialization. The normal install does not require elevation; `-InstallMSVCRedist` requests UAC only for the official Microsoft runtime repair. Do not download individual DLLs. The clean-install script creates an isolated copy and requires an existing Python 3.12 x64; it performs a real installation of project dependencies.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\windows_clean_install.ps1 -PythonVersion 3.12 -GGUF "C:\path\to\small-model.gguf"
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\windows_clean_install.ps1 -PythonVersion 3.13 -GGUF "C:\path\to\small-model.gguf"
 ```
 
 Use a trusted small single-file GGUF, not a split model. The optional GGUF test copies the same file into isolated folders and loads, generates a short chat answer, exits, and reloads it in a new Python process for each case. The original model and personal configuration are not modified. Without `-GGUF`, the native inference cases are not executed. The maintainer reported 15/15 manual checks passing on real Windows 11 x86-64 with Python 3.12 and Qwen 3.5 2B Q5_K_S, after installing the official x64 Visual C++ Redistributable. The automated Windows clean-install suite and Python 3.13 Windows validation remain pending; Windows support remains experimental. See the [technical validation report (Português)](Windows11-Validation.md).

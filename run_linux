@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -e
+cd -- "$(dirname -- "$(realpath -- "$0")")"
+
+if [[ ! -x .venv/bin/python ]]; then
+  bash ./install_linux.sh
+fi
+
+exec .venv/bin/python Main.py "$@"

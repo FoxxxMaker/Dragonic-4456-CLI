@@ -49,6 +49,7 @@ try:
     import Backup_Chat as BACKUP
     import Benchmark
     import Model_Loader as MODEL_LOADER
+    import Template_Manager as Templates
     import Chat as CHAT
     import Profiles as PROFILES
     import Check_Size as RESOURCE_CHECKS
@@ -62,7 +63,7 @@ except Exception:
 LOG = logging.getLogger("dragonic.main")
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIRECTORY = PROJECT_ROOT / "Models"
-VERSION_LABEL = "V4.1.0-EXP"
+VERSION_LABEL = "v4.1.0-WindowsExperimental BETA"
 
 
 def resolve_model_path(value):
@@ -84,15 +85,21 @@ def show_models(models, output=print):
     output(tr("Available models:"))
     for number, file in enumerate(models, start=1):
         output(f"[{number}] - {file.name}")
+    output(tr("[0] Back (Esc)"))
 
 
-def load_model(input_fn=input, output=print, folder=None):
+def load_model(input_fn=None, output=print, folder=None, *, for_settings=False):
     if folder is None:
         folder = resolve_model_path(CHAT.config.get("models_directory", "Models"))
     models = list_models(folder)
     if not models:
         output(tr("No .gguf models were found in the Models folder."))
+        if for_settings:
+            input(tr("Press ENTER to continue: "))
         return None
+    if for_settings:
+        return INTERFACE.choose_number(tr("Choose a model"), {p: p.name for p in models},
+                                       tr("Only this model's chat format will change."))
     show_models(models, output)
     saved = CHAT.config.get("last_model_path", "")
     last = resolve_model_path(saved) if saved else None
@@ -100,7 +107,9 @@ def load_model(input_fn=input, output=print, folder=None):
         output(tr("Press ENTER to reload the last model: {name}").format(name=last.name))
     while True:
         try:
-            choice = input_fn(tr("Enter the number of the model to load: ")).strip()
+            choice = INTERFACE.read_choice(tr("Enter the number of the model to load: "), input_fn)
+            if choice == "0":
+                return None
             if not choice and last in models:
                 return last
             index = int(choice) - 1
@@ -121,6 +130,11 @@ def get_model():
         LOG.info("Loading model %s; n_ctx=%s; n_gpu_layers=%s",
                  path.name, CHAT.config.get("n_ctx", 2048), CHAT.config.get("n_gpu_layers", 0))
         model_options = {}
+        if CHAT.config.get("disable_thinking"):
+            model_options["disable_thinking"] = True
+        choice = CHAT.template_choice(path)
+        if choice != "auto":
+            model_options["template_choice"] = choice
         if CHAT.config.get("n_threads", 0) > 0:
             model_options["n_threads"] = CHAT.config["n_threads"]
         model = MODEL_LOADER.load_model(
@@ -142,6 +156,16 @@ def get_model():
     if model is None:
         return None
     LOG.info("Model loaded: %s", path.name)
+    if Templates.current(model):
+        if choice != "auto" and Templates.current(model).choice == "auto":
+            try:
+                CHAT.change_template(None, path, "auto")
+            except (OSError, TypeError, ValueError) as error:
+                print(tr("Could not save the configuration: {error}").format(error=error))
+        INTERFACE.panel(tr("Model information"), [
+            path.name, Templates.architecture(model), *CHAT.template_info(model),
+            tr("/templates lists options. Use /template info for details."),
+        ])
     # Only remember successfully initialized models. Failure to save must not
     # discard a usable loaded model, nor overwrite an earlier valid selection.
     try:
@@ -208,7 +232,7 @@ SETTINGS_GROUPS = {
     "4": ("Model and performance", [
         ("n_gpu_layers", "GPU layers (-1 = all)", "int", -1),
         ("n_threads", "CPU threads (0 = automatic)", "int", 0),
-        ("chat_format", "Chat format (auto/text)", "format", None),
+        ("chat_format", "Default chat format", "format", None),
         ("models_directory", "Models folder", "path", None),
     ]),
     "5": ("Instructions and output", [
@@ -224,8 +248,69 @@ SETTINGS_GROUPS = {
 }
 
 
+def _format_label(value):
+    if value == "auto":
+        return tr("Automatic")
+    if value == "text":
+        return tr("Plain text")
+    return f"{tr('Manual')} ({value})"
+
+
+def _choose_format(path=None):
+    current = CHAT.template_choice(path) if path else CHAT.config["chat_format"]
+    return INTERFACE.choose_number(
+        tr("Chat format") if path else tr("Default chat format"),
+        {
+            "auto": tr("Automatic - detect the template"),
+            "manual": tr("Manual - choose a template") if path else tr("Manual - choose a model and template"),
+            "text": tr("Plain text - no template"),
+        },
+        path.name if path else tr("Defaults apply to models without a saved preference."),
+        tr("Current preference: {choice}").format(choice=_format_label(current)), "",
+    )
+
+
+def _configure_chat_format(by_model=False):
+    """The model and mode screens swap order when editing the default."""
+    try:
+        path = mode = None
+        while True:
+            if by_model:
+                path = path or load_model(for_settings=True)
+                if not path:
+                    return
+                mode = _choose_format(path)
+                if not mode:
+                    path = None
+                    continue
+            else:
+                mode = mode or _choose_format()
+                if not mode:
+                    return
+                if mode != "manual":
+                    _save_change("chat_format", mode)
+                    return
+                path = load_model(for_settings=True)
+                if not path:
+                    mode = None
+                    continue
+            if mode == "manual":
+                choice = INTERFACE.choose_number(tr("Choose a template"), Templates.available(), path.name, "")
+                if not choice:
+                    continue
+                mode = choice
+            mode = CHAT.change_template(None, path, mode)
+            print(tr("Saved for {model}: {format}").format(model=path.name, format=_format_label(mode)))
+            break
+    except (ValueError, OSError, TypeError, RuntimeError, ImportError) as error:
+        print(tr("Template error: {error}").format(error=error))
+    input(tr("Press ENTER to continue: "))
+
+
 def _setting_value(key):
     value = CHAT.config.get(key, CHAT.DEFAULT_CONFIG.get(key))
+    if key == "chat_format":
+        return _format_label(value)
     if isinstance(value, bool):
         return tr("ENABLED") if value else tr("DISABLED")
     if isinstance(value, list):
@@ -244,12 +329,7 @@ def _change_setting(key, label, kind, minimum):
     elif kind == "bool":
         _save_change(key, not CHAT.config.get(key, False))
     elif kind == "format":
-        value = input(tr("Chat format (auto = GGUF template, text = plain prompt): ")).strip().lower()
-        if value in ("auto", "text"):
-            _save_change(key, value)
-        else:
-            INTERFACE.show_message(tr("Choose auto or text."))
-            input(tr("Press ENTER to continue: "))
+        _configure_chat_format()
     elif kind == "stop":
         value = input(tr("Stop sequences separated by | (empty clears all): "))
         _save_change(key, [item.strip() for item in value.split("|") if item.strip()])
@@ -281,7 +361,7 @@ def _configure_group(group_id):
         rows = [f"[{index}] {tr(label)}: {_setting_value(key)}"
                 for index, (key, label, _, _) in enumerate(fields, 1)]
         INTERFACE.show_setting_group(tr(title), rows)
-        choice = input(tr("Select a field to change: ")).strip()
+        choice = INTERFACE.read_choice(tr("Select a field to change: "))
         if choice == "0":
             return
         if choice.isdecimal() and 1 <= int(choice) <= len(fields):
@@ -299,7 +379,7 @@ def _configure_profile():
             tr("Active profile: {profile}").format(profile=active), "",
             tr("[1] Coding"), tr("[2] Productivity"), tr("[3] Custom"),
         ])
-        choice = input(tr("Select a profile: ")).strip()
+        choice = INTERFACE.read_choice(tr("Select a profile: "))
         if choice == "0":
             return
         name = {"1": "coding", "2": "productivity", "3": "custom"}.get(choice)
@@ -325,11 +405,23 @@ def configure_system():
         INTERFACE.show_settings_categories(
             tr(PROFILES.PROFILE_NAMES.get(CHAT.config.get("profile", "custom"), "Custom"))
         )
-        choice = input(tr("Select a settings category: ")).strip().lower()
+        choice = INTERFACE.read_choice(tr("Select a settings category: ")).lower()
         if choice == "0":
             return
         if choice == "1":
             _configure_profile()
+        elif choice == "7":
+            _configure_chat_format(by_model=True)
+        elif choice == "8":
+            options = {False: tr("Use the template default"), True: tr("Disable when supported")}
+            current = options[CHAT.config.get("disable_thinking", False)]
+            value = INTERFACE.choose_number(
+                tr("Thinking mode"), options,
+                tr("Current preference: {choice}").format(choice=current),
+                tr("Applies to all chat templates that support this setting."), "",
+            )
+            if value is not None:
+                _save_change("disable_thinking", value)
         elif choice in SETTINGS_GROUPS:
             _configure_group(choice)
         elif choice == "b":
@@ -380,7 +472,7 @@ def manage_chats():
         input(tr("Press ENTER to return: "))
         return
     try:
-        index = int(input(tr("Choose a chat (0 to return): "))) - 1
+        index = int(INTERFACE.read_choice(tr("Choose a chat (0 or Esc to return): "))) - 1
     except ValueError:
         return
     if index < 0 or index >= len(backups):
@@ -394,7 +486,7 @@ def manage_chats():
         return
     INTERFACE.clear_screen()
     INTERFACE.show_conversation(backup["mensagens"])
-    if input(tr("[1] Resume this chat  [0] Back: ")).strip() == "1":
+    if INTERFACE.read_choice(tr("[1] Resume this chat  [0] Back (Esc): ")) == "1":
         loaded = get_model()
         if loaded is not None:
             model, model_name = loaded
@@ -419,7 +511,7 @@ def manage_mcp():
             servers,
             MCP_INTEGRATIONS.SERVERS_DIRECTORY,
         )
-        choice = input(tr("Select an MCP option: ")).strip()
+        choice = INTERFACE.read_choice(tr("Select an MCP option: "))
         if choice == "0":
             return
         if choice == "1":

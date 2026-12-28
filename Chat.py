@@ -1,16 +1,19 @@
 import json
 import logging
+import sys
 import time
+from contextlib import contextmanager
 import Benchmark
 import Profiles
+import Template_Manager as Templates
 from pathlib import Path
 from i18n import DEFAULT_LANGUAGE, is_supported, set_language, tr
 
 import Backup_Chat as BACKUP
 import Chat_History as HISTORY
 import MCP_Local as MCP
-from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import WordCompleter
+from prompt_toolkit.keys import Keys
 
 CONFIG_PATH = Path(__file__).resolve().parent / "Config.json"
 LOG = logging.getLogger("dragonic.chat")
@@ -43,6 +46,8 @@ DEFAULT_CONFIG = {
     "seed": -1,
     "n_threads": 0,
     "chat_format": "auto",
+    "disable_thinking": False,
+    "template_overrides": {},
     "models_directory": "Models",
     "last_model_path": "",
 }
@@ -112,7 +117,7 @@ def validate_config(data):
                 or (key == "models_directory" and not value.strip())):
             errors.append(key)
             result[key] = DEFAULT_CONFIG[key]
-    for key in ("backup_chats_habilitado", "echo", "mcp_local_habilitado"):
+    for key in ("backup_chats_habilitado", "echo", "mcp_local_habilitado", "disable_thinking"):
         if type(result.get(key)) is not bool:
             errors.append(key)
             result[key] = DEFAULT_CONFIG[key]
@@ -122,6 +127,16 @@ def validate_config(data):
     if result.get("chat_format") not in ("auto", "text"):
         errors.append("chat_format")
         result["chat_format"] = "auto"
+    overrides = result["template_overrides"]
+    valid = {}
+    if isinstance(overrides, dict):
+        for key, value in overrides.items():
+            if (isinstance(key, str) and len(key) == 64 and all(c in "0123456789abcdef" for c in key)
+                    and isinstance(value, str) and value.isprintable() and 0 < len(value) <= 512):
+                valid[key] = value
+    if valid != overrides:
+        errors.append("template_overrides")
+    result["template_overrides"] = valid
     stop = result.get("stop")
     if not isinstance(stop, list) or len(stop) > 100 or any(
         not isinstance(item, str) or len(item) > 500 for item in stop
@@ -184,6 +199,119 @@ def select_profile(name):
     return True
 
 
+def template_choice(path):
+    return config.get("template_overrides", {}).get(Templates.model_key(path), config.get("chat_format", "auto"))
+
+
+def change_template(model, path, choice, *, skip=(), output=print):
+    """Persist one model's preference atomically, including a legacy text default."""
+    from Model_Loader import configure_template
+
+    def save(effective):
+        previous = config.get("template_overrides", {})
+        updated = previous.copy()
+        key = Templates.model_key(path)
+        if effective == "auto" and config.get("chat_format", "auto") == "auto":
+            updated.pop(key, None)
+        else:
+            updated[key] = effective
+        if updated == previous:
+            return
+        config["template_overrides"] = updated
+        try:
+            save_config()
+        except (OSError, TypeError, ValueError):
+            config["template_overrides"] = previous
+            raise
+
+    if model is None and choice == "auto":
+        save(choice)  # GGUF metadata is only available after loading.
+    else:
+        configure_template(model, path, choice, save=save, skip=skip, output=output,
+                           probe=choice == "auto", disable_thinking=config.get("disable_thinking", False))
+    return template_choice(path)
+
+
+def template_info(model, details=False):
+    key, source, choice, item = Templates.current(model)
+    mode = tr("Automatic") if choice == "auto" else tr("Manual")
+    lines = [tr("Chat template: {key} | {source} | {mode}").format(key=key, source=source, mode=mode)]
+    if key == "text" and choice == "auto":
+        lines.append(tr("No unique match. Using text. Choose a template with /template set <id>."))
+    if key != "text":
+        lines.append(tr("Tool calling: unverified") if not item
+                     else tr("Experimental template | MCP via text only"))
+    if config.get("disable_thinking"):
+        lines.append(tr("Thinking: disabled via template") if model._dragonic_thinking_disabled
+                     else tr("Thinking: no switch in this format"))
+    elif details:
+        lines.append(tr("Thinking: template default"))
+    if details:
+        lines.append(Templates.architecture(model))
+    if details and item:
+        lines.append(f'{item["path"]} | {item["license"]}')
+        lines.extend(f'https://huggingface.co/{repo}/blob/{rev}/{item["file"]}'
+                     for repo, rev in item["sources"].items())
+    return lines
+
+
+def list_templates(output=print):
+    output(tr("Use /template set <number or ID> | /template auto | /template info | /template text"))
+    for number, (key, name) in enumerate(Templates.available().items(), 1):
+        output(f"[{number}] {key} - {name}")
+
+
+def _template_command(model, command, argument, output):
+    try:
+        if command in ("/templates", "/moldes"):
+            return list_templates(output)
+        if not Templates.current(model):
+            return output(tr("Template controls require a loaded model."))
+        parts = argument.strip().split(maxsplit=1)
+        action = parts[0].lower() if parts else ""
+        if action in ("set", "definir") and len(parts) == 2 and parts[1] not in ("auto", "text"):
+            key = parts[1]
+            if key.isdecimal():
+                choices = {str(i): name for i, name in enumerate(Templates.available(), 1)}
+                if key not in choices:
+                    return output(tr("Invalid option."))
+                key = choices[key]
+            change_template(model, model._dragonic_path, key, output=output)
+        elif argument.strip().lower() in ("auto", "text", "texto"):
+            change_template(model, model._dragonic_path, "auto" if action == "auto" else "text", output=output)
+        elif argument.strip().lower() not in ("", "info"):
+            return list_templates(output)
+        for line in template_info(model, action == "info"):
+            output(line)
+    except (ValueError, OSError, TypeError, RuntimeError, ImportError) as error:
+        output(tr("Template error: {error}").format(error=error))
+
+
+class ResponseCancelled(Exception):
+    """Discard only the current turn."""
+
+
+@contextmanager
+def _cancel_on_escape(model, keyboard):
+    if keyboard is None:
+        yield
+        return
+
+    def check_cancel():
+        for key in keyboard.read_keys() + keyboard.flush_keys():
+            if key.key == Keys.Escape:
+                raise ResponseCancelled
+            if key.key == Keys.ControlC:
+                raise KeyboardInterrupt
+
+    with keyboard.raw_mode():
+        model.check_cancel = check_cancel
+        try:
+            yield
+        finally:
+            model.check_cancel = None
+
+
 def _generation_kwargs():
     """Common options for text, chat, and MCP tool calling."""
     return {
@@ -216,7 +344,11 @@ def _generate(model, prompt):
         raise RuntimeError(tr("The backend returned an invalid text response.")) from error
 
 def _generate_chat(model, messages):
-    response = model.create_chat_completion(messages=messages, **_generation_kwargs())
+    options = _generation_kwargs()
+    active = Templates.current(model)
+    if active and active.entry:
+        options["stop"] = options["stop"] + active.entry.get("stop", [])
+    response = model.create_chat_completion(messages=messages, **options)
     try:
         content = response["choices"][0]["message"].get("content", "")
         if not isinstance(content, str):
@@ -242,14 +374,18 @@ def _explain_mcp_error(model, error):
 
         if response and "<mcp" not in response.lower() and not response.startswith("{"):
             return response
+    except ResponseCancelled:
+        raise
     except Exception as e:
         LOG.exception("Failed to explain MCP error: %s", type(e).__name__)
     return error
 
 
 
-def _tool_options(enabled):
-    if not enabled:
+def _tool_options(enabled, model=None):
+    # A Jinja schema alone cannot parse native calls. Keep MCP via text for the library.
+    active = Templates.current(model)
+    if not enabled or (active and active.entry):
         return {}
     tools = [{"type": "function", "function": {
         "name": item["name"], "description": item["description"], "parameters": item["inputSchema"]
@@ -259,9 +395,9 @@ def _tool_options(enabled):
 
 def _generate_chat_with_tools(model, messages, enabled, options=None):
     """Try native function calling; incompatible versions or formats use regular chat."""
-    if not enabled:
+    options = _tool_options(enabled, model) if options is None else options
+    if not enabled or not options:
         return _generate_chat(model, messages), None
-    options = _tool_options(enabled) if options is None else options
     if _has_gguf_template(model):
         total = _count_message_tokens(model, messages, **options)
         if total > config["n_ctx"] - config["max_tokens"] - 8:
@@ -289,20 +425,22 @@ def _generate_chat_with_tools(model, messages, enabled, options=None):
 
 
 def _has_gguf_template(model):
+    if Templates.current(model):
+        return model._dragonic_formatter is not None
     if config.get("chat_format", "auto") == "text":
         return False
     from Model_Loader import embedded_template
     return getattr(model, "_dragonic_formatter", None) is not None or embedded_template(model) is not None
 
 
-def _count_tokens(model, text, special=False):
+def _count_tokens(model, text, special=True):
     """Use the actual llama.cpp tokenizer when available; otherwise estimate."""
     tokenize_fn = getattr(model, "tokenize", None)
     if callable(tokenize_fn):
         try:
-            return len(tokenize_fn(text.encode("utf-8"), add_bos=False, special=special))
+            return len(tokenize_fn(text.encode("utf-8"), add_bos=True, special=special))
         except TypeError:
-            return len(tokenize_fn(text.encode("utf-8"), add_bos=False))
+            return len(tokenize_fn(text.encode("utf-8"), add_bos=True))
         except (ValueError, RuntimeError):
             pass
     return (len(text) + 2) // 3
@@ -318,10 +456,15 @@ def _count_message_tokens(model, messages, **kwargs):
         if formatter is None:
             formatter = create_formatter(model, embedded_template(model))
         formatted = formatter(messages=messages, **kwargs)
+    except (TypeError, ValueError, RuntimeError, TemplateError) as error:
+        raise Templates.IncompatibleTemplate(
+            tr("Could not count tokens in the GGUF chat template: {error}").format(error=error)
+        ) from error
+    try:
         if callable(getattr(model, "tokenize", None)):
             return len(model.tokenize(formatted.prompt.encode("utf-8"), add_bos=False, special=True))
-        return _count_tokens(model, formatted.prompt, special=True)
-    except (TypeError, ValueError, RuntimeError, TemplateError) as error:
+        return _count_tokens(model, formatted.prompt)
+    except (TypeError, ValueError, RuntimeError) as error:
         raise ValueError(tr("Could not count tokens in the GGUF chat template: {error}").format(error=error)) from error
 
 
@@ -336,6 +479,28 @@ def _fit_chat_context(model, history, system, question, extras=(), options=None)
         complete_turn = (len(history) >= 2 and history[0]["papel"] == "usuario"
                           and history[1]["papel"] == "assistente")
         del history[:2 if complete_turn else 1]
+
+
+def _prepare_turn(model, history, system, question, mcp_enabled, output, extras=()):
+    """Retry rendering before inference, never replay an executed MCP call."""
+    rejected = set()
+    if not extras and not (_has_gguf_template(model) and callable(getattr(model, "create_chat_completion", None))):
+        return None, None
+    while True:
+        options = _tool_options(mcp_enabled, model)
+        try:
+            return _fit_chat_context(model, history, system, question, extras, options), options
+        except Templates.IncompatibleTemplate:
+            active = Templates.current(model)
+            if not active or active.key in rejected:
+                raise
+            rejected.add(active.key)
+            output(Templates.fallback_notice(active.key))
+            change_template(model, model._dragonic_path, "auto", skip=rejected, output=output)
+            for line in template_info(model):
+                output(line)
+            if not _has_gguf_template(model):
+                return None, None
 
 
 def _trim_prompt(prompt, history, system_prompt, question, n_ctx, max_tokens, model=None, suffix=""):
@@ -378,6 +543,10 @@ def generate_response(model, prompt, mcp_enabled=True, history=None, system=None
     name, arguments = call
     result = MCP.call_tool(name, arguments)
     result_text = result["content"][0]["text"]
+    return _text_tool_reply(model, prompt, history, system, question, name, result_text)
+
+
+def _text_tool_reply(model, prompt, history, system, question, name, result_text):
     suffix = (
         f"\n\nResult of MCP tool {name}: {result_text}"
         "\n\nNow respond to the user using this result.\nAssistant:"
@@ -388,7 +557,8 @@ def generate_response(model, prompt, mcp_enabled=True, history=None, system=None
     )
     return _generate(model, prompt_with_result)
 
-def generate_chat_response(model, messages, mcp_enabled=True, history=None, system=None, question=None, options=None):
+def generate_chat_response(model, messages, mcp_enabled=True, history=None, system=None, question=None,
+                           options=None, output=print):
     """Generate structured replies and retain local MCP integration."""
     text, native_call = _generate_chat_with_tools(model, messages, mcp_enabled, options)
     call = native_call or (MCP.extract_call(text) if mcp_enabled else None)
@@ -411,7 +581,10 @@ def generate_chat_response(model, messages, mcp_enabled=True, history=None, syst
         {"role": "user", "content": f"Result of MCP tool {name}: {result_text}\n\nNow respond to the user using this result."},
     ]
     if history is not None:
-        mcp_messages = _fit_chat_context(model, history, system, question, mcp_messages[-2:])
+        mcp_messages, _ = _prepare_turn(model, history, system, question, False, output, mcp_messages[-2:])
+        if mcp_messages is None:
+            prompt = HISTORY.build_prompt(system, history, question)
+            return _text_tool_reply(model, prompt, history, system, question, name, result_text)
     else:
         limit = max(1, config["n_ctx"] - config["max_tokens"] - 8)
         if _count_message_tokens(model, mcp_messages) > limit:
@@ -426,13 +599,11 @@ def chat(
     system_prompt=None,
     model_name=None,
 ):
-    completer = WordCompleter(
-    list(commands),
-    sentence=True,
-    meta_dict={command: tr(description) for command, description in commands.items()}
-)
-
     """Run a new or resumed chat and save its session on exit."""
+    completer = WordCompleter(
+        list(commands), sentence=True,
+        meta_dict={command: tr(description) for command, description in commands.items()},
+    )
     backup_history = list(initial_history or [])
     message_limit = config.get("historico_max_mensagens", 10)
     turn_limit = message_limit // 2
@@ -447,13 +618,18 @@ def chat(
         output(model_name)
     show_history(backup_history, output)
 
+    keyboard = None
     try:
         if input_fn is input:
             from prompt_toolkit import PromptSession
-            input_fn = PromptSession(
+            session = PromptSession(
                 completer=completer,
                 complete_while_typing=True,
-            ).prompt
+            )
+            input_fn = session.prompt
+            if sys.stdin.isatty() and hasattr(session, "app"):
+                keyboard = session.app.input
+                output(tr("Press Esc during generation to cancel the response."))
 
         while True:
             question = input_fn(tr("You: "))
@@ -474,6 +650,9 @@ def chat(
             parts = question.split(maxsplit=1)
             command = parts[0].lower() if parts else ""
             argument = parts[1] if len(parts) > 1 else ""
+            if command in ("/template", "/templates", "/molde", "/moldes"):
+                _template_command(model, command, argument, output)
+                continue
             if command in ("/profile", "/perfil"):
                 requested = Profiles.PROFILE_ALIASES.get(argument.strip().lower(), argument.strip().lower())
                 if not requested:
@@ -529,31 +708,33 @@ def chat(
                 continue
 
             mcp_enabled = config.get("mcp_local_habilitado", True)
-            use_template = _has_gguf_template(model) and callable(
-                getattr(model, "create_chat_completion", None)
-            )
             start_time = time.perf_counter()
-            LOG.info("Generating response; model=%s; mode=%s; history_messages=%s; mcp=%s",
-                     model_name or "unknown", "chat" if use_template else "text",
-                     len(context_history), mcp_enabled)
+            previous_history = context_history.copy()
             try:
-                if use_template:
-                    options = _tool_options(mcp_enabled)
-                    messages = _fit_chat_context(
-                        model, context_history, prompt_with_mcp, question, options=options
-                    )
-                    response_text = generate_chat_response(
-                        model, messages, mcp_enabled, context_history, prompt_with_mcp, question, options
-                    )
-                else:
-                    prompt = HISTORY.build_prompt(prompt_with_mcp, context_history, question)
-                    prompt = _trim_prompt(prompt, context_history, prompt_with_mcp, question,
-                                            config["n_ctx"], config["max_tokens"], model)
-                    response_text = generate_response(
-                        model, prompt, mcp_enabled, context_history, prompt_with_mcp, question
-                    )
-            except ValueError as error:
-                LOG.exception("Failed to prepare context; model=%s", model_name or "unknown")
+                messages, options = _prepare_turn(
+                    model, context_history, prompt_with_mcp, question, mcp_enabled, output
+                )
+                LOG.info("Generating response; model=%s; mode=%s; history_messages=%s; mcp=%s",
+                         model_name or "unknown", "chat" if messages else "text",
+                         len(context_history), mcp_enabled)
+                with _cancel_on_escape(model, keyboard):
+                    if messages:
+                        response_text = generate_chat_response(
+                            model, messages, mcp_enabled, context_history, prompt_with_mcp, question, options, output
+                        )
+                    else:
+                        prompt = HISTORY.build_prompt(prompt_with_mcp, context_history, question)
+                        prompt = _trim_prompt(prompt, context_history, prompt_with_mcp, question,
+                                              config["n_ctx"], config["max_tokens"], model)
+                        response_text = generate_response(
+                            model, prompt, mcp_enabled, context_history, prompt_with_mcp, question
+                        )
+            except ResponseCancelled:
+                context_history = previous_history
+                output(tr("Response cancelled."))
+                continue
+            except (ValueError, OSError) as error:
+                LOG.warning("Failed to prepare context; model=%s", model_name or "unknown")
                 output(tr("Could not generate a response: {error}").format(error=error))
                 continue
             LOG.info("Response generated; model=%s; duration_seconds=%.2f",

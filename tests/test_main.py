@@ -11,6 +11,18 @@ import Main
 
 
 class ModelSelectionTests(unittest.TestCase):
+    def test_back_cancels_even_with_a_saved_model(self):
+        with tempfile.TemporaryDirectory() as folder:
+            model = Path(folder) / "saved.gguf"
+            model.touch()
+            with patch.dict(Chat.config, last_model_path=str(model)):
+                for answer in ("0", "\x1b", ""):
+                    lines = []
+                    answers = iter([answer])
+                    choice = Main.load_model(lambda _: next(answers), lines.append, folder)
+                    self.assertEqual(choice, model if not answer else None)
+                    self.assertIn("[0] Back (Esc)", lines)
+
     def test_list_models_ignores_auxiliary_files_and_sorts(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             folder = Path(temporary_directory)

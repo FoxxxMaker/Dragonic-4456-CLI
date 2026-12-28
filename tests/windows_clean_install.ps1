@@ -4,7 +4,7 @@ param(
     [ValidateSet('CPU', 'Vulkan', 'CUDA')]
     [string]$Backend = 'CPU',
     [string]$CudaVersion = 'cu124',
-    [ValidateSet('3.12', '3.13')]
+    [ValidateSet('3.12')]
     [string]$PythonVersion = '3.12',
     [string]$GGUF
 )

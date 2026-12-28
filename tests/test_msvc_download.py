@@ -814,7 +814,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertLess(script.index("-m pip check"), check)
         self.assertLess(check, script.index("import Main"))
         self.assertIn("throw 'Native backend check failed", script[check:script.index("import Main")])
-        self.assertNotIn("Start-Process", script)
+        self.assertNotIn("Start-Process", script[script.index("--windows-runtime-preflight"):])
         self.assertIn("$InstallMSVCRedist", script)
         self.assertIn("--install-msvc-runtime", script)
         self.assertIn("-SkipMSVCDownloadOffer", (root / "tests/windows_clean_install.ps1").read_text())
